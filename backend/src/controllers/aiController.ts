@@ -12,7 +12,7 @@ import { GenerateRoadmapInput, ChatSummaryInput } from "../validators/aiValidato
 
 export async function generateRoadmap(req: AuthedRequest, res: Response) {
   const { goal, durationDays } = req.body as GenerateRoadmapInput;
-  const weekCount = Math.ceil(durationDays / 7);
+  const weekCount = Math.max(1, Math.ceil(durationDays / 7));
 
   const prompt = `You are an expert learning coach. Create a ${weekCount}-week learning
 roadmap for this goal: "${goal}" (target: ${durationDays} days total).
@@ -31,18 +31,49 @@ Return JSON matching exactly this shape:
 }
 Include all ${weekCount} weeks. Keep dailyTasks concrete and actionable, 3-5 per week (not one per literal day). Keep resources general (e.g. "official docs", "a beginner YouTube course") rather than inventing specific URLs or titles you're not sure exist.`;
 
-  let parsed: { weeks: RoadmapWeek[] };
+  let parsed: any;
   try {
-    parsed = await generateJsonWithGemini<{ weeks: RoadmapWeek[] }>(prompt);
+    parsed = await generateJsonWithGemini<any>(prompt);
   } catch (err) {
+    console.error("[generateRoadmap error]", err);
     throw new ApiError(502, `Failed to generate roadmap: ${(err as Error).message}`);
   }
+
+  let rawWeeks: any[] = [];
+  if (Array.isArray(parsed)) {
+    rawWeeks = parsed;
+  } else if (parsed && Array.isArray(parsed.weeks)) {
+    rawWeeks = parsed.weeks;
+  } else if (parsed && typeof parsed === "object") {
+    const foundArray = Object.values(parsed).find(Array.isArray);
+    if (foundArray) rawWeeks = foundArray as any[];
+  }
+
+  if (!rawWeeks.length) {
+    throw new ApiError(502, "AI did not generate a valid roadmap schedule. Please try again.");
+  }
+
+  const weeks: RoadmapWeek[] = rawWeeks.map((w, idx) => ({
+    week: typeof w.week === "number" ? w.week : idx + 1,
+    title: w.title ? String(w.title).trim() : `Week ${idx + 1}`,
+    dailyTasks: Array.isArray(w.dailyTasks)
+      ? w.dailyTasks.map(String).filter(Boolean)
+      : Array.isArray(w.tasks)
+      ? w.tasks.map(String).filter(Boolean)
+      : [],
+    resources: Array.isArray(w.resources)
+      ? w.resources.map(String).filter(Boolean)
+      : [],
+    milestone: w.milestone
+      ? String(w.milestone).trim()
+      : `Complete Week ${idx + 1} milestones`,
+  }));
 
   const plan = await LearningPlan.create({
     user: req.user!.id,
     goal,
     durationDays,
-    weeks: parsed.weeks,
+    weeks,
   });
 
   return ok(res, { plan }, 201);
