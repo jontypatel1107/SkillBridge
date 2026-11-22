@@ -48,7 +48,7 @@ export function Button({
           styles.base,
           getShadow(colors, "button"),
           {
-            opacity: isDisabled ? 0.5 : pressed ? 0.9 : 1,
+            opacity: isDisabled ? 0.5 : pressed ? 0.92 : 1,
             transform: [{ scale: pressed ? 0.98 : 1 }],
           },
           style,
@@ -75,12 +75,12 @@ export function Button({
 
   const bg =
     variant === "secondary"
-      ? colors.surfaceMuted
+      ? colors.primaryMuted
       : variant === "outline"
       ? "transparent"
       : "transparent";
   const textColor = colors.primary;
-  const borderColor = variant === "outline" ? colors.primary : "transparent";
+  const borderColor = variant === "outline" ? colors.border : "transparent";
 
   return (
     <Pressable
@@ -114,8 +114,8 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 58,
-    borderRadius: radii.lg,
+    minHeight: 50,
+    borderRadius: radii.md,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
@@ -125,10 +125,11 @@ const styles = StyleSheet.create({
   },
   gradient: {
     flex: 1,
+    minHeight: 50,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
     gap: spacing.sm,
@@ -136,9 +137,11 @@ const styles = StyleSheet.create({
   primaryLabel: {
     ...typography.bodyMedium,
     color: "#FFFFFF",
+    fontWeight: "600",
     letterSpacing: 0.2,
   },
   label: {
     ...typography.bodyMedium,
+    fontWeight: "600",
   },
 });

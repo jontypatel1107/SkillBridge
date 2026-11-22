@@ -34,8 +34,11 @@ export function RoadmapScreen() {
   const onGenerate = async () => {
     if (!goal.trim()) return;
     try {
-      await generate({ goal: goal.trim(), durationDays }).unwrap();
+      const createdPlan = await generate({ goal: goal.trim(), durationDays }).unwrap();
       setGoal("");
+      if (createdPlan?._id) {
+        setExpandedPlan(createdPlan._id);
+      }
       refetch();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch {
@@ -43,8 +46,23 @@ export function RoadmapScreen() {
     }
   };
 
-  const serverError =
-    error && "data" in error ? (error.data as { message?: string })?.message : undefined;
+  const serverError = (() => {
+    if (!error) return undefined;
+    if ("data" in error && error.data && typeof error.data === "object" && "message" in error.data) {
+      return String((error.data as { message?: unknown }).message);
+    }
+    if ("error" in error && typeof error.error === "string") {
+      const errStr = error.error.toLowerCase();
+      if (errStr.includes("abort") || errStr.includes("timeout")) {
+        return "Roadmap generation timed out. Please try again.";
+      }
+      return error.error;
+    }
+    if ("message" in error && typeof error.message === "string") {
+      return error.message;
+    }
+    return "Failed to generate roadmap. Please check your connection and try again.";
+  })();
 
   return (
     <View style={styles.flex}>
@@ -108,9 +126,10 @@ export function RoadmapScreen() {
             ) : null}
 
             <Button
-              label="Build My Roadmap"
+              label={isLoading ? "Crafting Your Roadmap..." : "Build My Roadmap"}
               onPress={onGenerate}
               loading={isLoading}
+              disabled={isLoading || !goal.trim()}
               style={styles.primaryAction}
               icon={!isLoading ? <Feather name="zap" size={18} color="#FFFFFF" /> : undefined}
             />

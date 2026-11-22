@@ -21,10 +21,13 @@ export const aiApi = api.injectEndpoints({
   endpoints: (builder) => ({
     generateRoadmap: builder.mutation<LearningPlan, { goal: string; durationDays?: number }>({
       query: (body) => ({ url: "/ai/roadmap", method: "POST", body }),
+      extraOptions: { timeout: 60000, maxRetries: 0 },
+      invalidatesTags: ["Roadmap"],
       transformResponse: (res: ApiSuccess<{ plan: LearningPlan }>) => res.data.plan,
     }),
     myRoadmaps: builder.query<LearningPlan[], void>({
       query: () => "/ai/roadmap/mine",
+      providesTags: ["Roadmap"],
       transformResponse: (res: ApiSuccess<{ plans: LearningPlan[] }>) => res.data.plans,
     }),
     recommendedMentors: builder.query<User[], void>({

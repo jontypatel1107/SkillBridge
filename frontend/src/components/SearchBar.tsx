@@ -21,7 +21,7 @@ export const SearchBar = React.memo(function SearchBar({ value, onChangeText, pl
       style={[
         styles.container,
         {
-          backgroundColor: colors.surfaceMuted,
+          backgroundColor: colors.surface,
           borderColor: colors.border,
         },
         style,
@@ -54,15 +54,15 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 52,
-    borderRadius: radii.lg,
+    minHeight: 50,
+    borderRadius: radii.md,
     borderWidth: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
   icon: {

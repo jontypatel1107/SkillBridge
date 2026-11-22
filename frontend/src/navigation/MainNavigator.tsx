@@ -42,7 +42,7 @@ export function MainNavigator() {
           {
             backgroundColor: colors.surface,
             borderColor: colors.border,
-            shadowColor: colors.primary,
+            shadowColor: "#0F172A",
           },
         ],
         tabBarLabelStyle: styles.tabLabel,

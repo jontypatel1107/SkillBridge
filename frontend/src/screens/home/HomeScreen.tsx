@@ -118,7 +118,7 @@ export function HomeScreen({ navigation }: Props) {
                 accessibilityLabel="Search skills and mentors"
               >
                 <View style={styles.heroSearchWrap}>
-                  <Feather name="search" size={18} color="#666B7A" style={styles.heroSearchIcon} />
+                  <Feather name="search" size={18} color="#64748B" style={styles.heroSearchIcon} />
                   <Text style={styles.heroSearchPlaceholder}>
                     What do you want to learn?
                   </Text>
@@ -137,25 +137,32 @@ export function HomeScreen({ navigation }: Props) {
             }
             style={({ pressed }) => [{ opacity: pressed ? 0.95 : 1 }]}
           >
-            <LinearGradient
-              colors={gradients.hero.colors as any}
-              start={gradients.hero.start}
-              end={gradients.hero.end}
-              style={[styles.aiCard, getShadow(colors, "float")]}
+            <View
+              style={[
+                styles.aiCard,
+                getShadow(colors, "sm"),
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                },
+              ]}
             >
               <View style={styles.aiCardTop}>
-                <Feather name="zap" size={20} color="rgba(255,255,255,0.9)" />
-                <Text style={styles.aiLabel}>AI POWERED</Text>
+                <View style={[styles.aiBadge, { backgroundColor: colors.primaryMuted }]}>
+                  <Feather name="zap" size={13} color={colors.primary} />
+                  <Text style={[styles.aiLabel, { color: colors.primary }]}>AI ROADMAP</Text>
+                </View>
               </View>
-              <Text style={styles.aiTitle}>Not sure what to learn?</Text>
-              <Text style={styles.aiSubtitle}>
+              <Text style={[styles.aiTitle, { color: colors.text }]}>Not sure what to learn next?</Text>
+              <Text style={[styles.aiSubtitle, { color: colors.textMuted }]}>
                 Let AI build your personalized learning roadmap.
               </Text>
-              <View style={[styles.aiCTA, { backgroundColor: "rgba(255,255,255,0.2)" }]}>
+              <View style={[styles.aiCTA, { backgroundColor: colors.primary }]}>
                 <Text style={styles.aiCTAText}>Create Roadmap</Text>
                 <Feather name="arrow-right" size={16} color="#FFFFFF" />
               </View>
-            </LinearGradient>
+            </View>
           </Pressable>
 
           {/* Categories */}
@@ -486,22 +493,27 @@ const styles = StyleSheet.create({
   aiCardTop: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: spacing.sm,
-    gap: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  aiBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+    gap: 4,
   },
   aiLabel: {
-    ...typography.small,
-    color: "rgba(255,255,255,0.8)",
-    letterSpacing: 1.2,
+    ...typography.tiny,
+    letterSpacing: 0.8,
     fontWeight: "700",
   },
   aiTitle: {
     ...typography.h3,
-    color: "#FFFFFF",
+    marginTop: spacing.xs,
   },
   aiSubtitle: {
-    ...typography.body,
-    color: "rgba(255,255,255,0.8)",
+    ...typography.bodySmall,
     marginTop: spacing.xs,
   },
   aiCTA: {
@@ -510,12 +522,12 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    borderRadius: radii.full,
+    borderRadius: radii.md,
     marginTop: spacing.md,
     gap: spacing.sm,
   },
   aiCTAText: {
-    ...typography.bodyMedium,
+    ...typography.bodySmall,
     color: "#FFFFFF",
     fontWeight: "600",
   },

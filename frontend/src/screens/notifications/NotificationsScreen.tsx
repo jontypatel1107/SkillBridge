@@ -22,12 +22,12 @@ import {
 } from "@/redux/api/notificationsApi";
 
 const NOTIFICATION_ICONS: Record<string, { icon: string; color: string }> = {
-  booking: { icon: "calendar", color: "#1B4D42" },
-  message: { icon: "message-circle", color: "#2E5C6E" },
-  review: { icon: "star", color: "#C97A2B" },
-  achievement: { icon: "award", color: "#3E5C3A" },
-  recommendation: { icon: "zap", color: "#5B4159" },
-  default: { icon: "bell", color: "#6B7570" },
+  booking: { icon: "calendar", color: "#2563EB" },
+  message: { icon: "message-circle", color: "#0284C7" },
+  review: { icon: "star", color: "#F59E0B" },
+  achievement: { icon: "award", color: "#10B981" },
+  recommendation: { icon: "zap", color: "#4F46E5" },
+  default: { icon: "bell", color: "#64748B" },
 };
 
 function getNotificationConfig(type: string) {

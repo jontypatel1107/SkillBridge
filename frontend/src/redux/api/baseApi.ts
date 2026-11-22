@@ -7,9 +7,14 @@ import { refreshSocketToken } from "@/services/socket";
 
 const MAX_RETRIES = 3;
 const RETRY_BASE_DELAY = 1000;
-const FETCH_TIMEOUT_MS = 8000;
+const DEFAULT_FETCH_TIMEOUT_MS = 15000;
 const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const REFRESH_BUFFER_MS = 60 * 1000;
+
+export interface CustomApiExtraOptions {
+  timeout?: number;
+  maxRetries?: number;
+}
 
 let refreshPromise: Promise<string | null> | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -70,15 +75,21 @@ export function stopAuthTimer() {
   }
 }
 
-const dynamicBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
-  args,
-  api,
-  extraOptions
-) => {
+const dynamicBaseQuery: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError,
+  CustomApiExtraOptions
+> = async (args, api, extraOptions) => {
   const { apiUrl } = await getServerUrls();
 
+  const customTimeout =
+    extraOptions?.timeout ??
+    (typeof args !== "string" && (args as any).timeout ? (args as any).timeout : undefined);
+  const timeoutMs = customTimeout ?? DEFAULT_FETCH_TIMEOUT_MS;
+
   const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
 
   const baseQuery = fetchBaseQuery({
     baseUrl: apiUrl,
@@ -90,7 +101,9 @@ const dynamicBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
   });
 
   const mergedArgs =
-    typeof args === "string" ? args : { ...args, signal: timeoutController.signal };
+    typeof args === "string"
+      ? { url: args, signal: timeoutController.signal }
+      : { ...args, signal: timeoutController.signal };
 
   try {
     return await baseQuery(mergedArgs as any, api, extraOptions);
@@ -99,15 +112,18 @@ const dynamicBaseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryE
   }
 };
 
-const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
-  args,
-  api,
-  extraOptions
-) => {
+const baseQueryWithReauth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError,
+  CustomApiExtraOptions
+> = async (args, api, extraOptions) => {
   let result = await dynamicBaseQuery(args, api, extraOptions);
 
-  if (result.error && "status" in result.error && result.error.status === "FETCH_ERROR") {
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+  const maxRetries = extraOptions?.maxRetries ?? MAX_RETRIES;
+
+  if (maxRetries > 0 && result.error && "status" in result.error && result.error.status === "FETCH_ERROR") {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
       await new Promise((r) => setTimeout(r, RETRY_BASE_DELAY * Math.pow(2, attempt)));
       result = await dynamicBaseQuery(args, api, extraOptions);
       if (!result.error || !("status" in result.error) || result.error.status !== "FETCH_ERROR") break;
@@ -141,6 +157,6 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
 export const api = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Skill", "Booking", "User", "Notification", "Review", "Chat"],
+  tagTypes: ["Skill", "Booking", "User", "Notification", "Review", "Chat", "Roadmap"],
   endpoints: () => ({}),
 });

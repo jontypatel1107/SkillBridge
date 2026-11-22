@@ -40,14 +40,14 @@ function getInitials(name: string): string {
 }
 
 const COLORS = [
-  "#1B4D42",
-  "#C97A2B",
-  "#5B4159",
-  "#8A3A4E",
-  "#2E5C6E",
-  "#A8601F",
-  "#3E5C3A",
-  "#B3432E",
+  "#2563EB",
+  "#0284C7",
+  "#4F46E5",
+  "#0D9488",
+  "#10B981",
+  "#6366F1",
+  "#3B82F6",
+  "#0EA5E9",
 ];
 
 function getColorForName(name: string): string {

@@ -22,9 +22,9 @@ export function TextField({ label, error, style, ...rest }: TextFieldProps) {
         style={[
           styles.input,
           {
-            backgroundColor: colors.surfaceMuted,
+            backgroundColor: colors.surface,
             color: colors.text,
-            borderColor: error ? colors.danger : "transparent",
+            borderColor: error ? colors.danger : colors.border,
           },
           style,
         ]}
@@ -37,11 +37,11 @@ export function TextField({ label, error, style, ...rest }: TextFieldProps) {
 
 const styles = StyleSheet.create({
   container: { marginBottom: spacing.md },
-  label: { ...typography.caption, marginBottom: spacing.xs },
+  label: { ...typography.caption, marginBottom: spacing.xs, fontWeight: "500" },
   input: {
-    height: 52,
+    height: 50,
     borderRadius: radii.md,
-    borderWidth: 1.5,
+    borderWidth: 1,
     paddingHorizontal: spacing.md,
     ...typography.body,
   },

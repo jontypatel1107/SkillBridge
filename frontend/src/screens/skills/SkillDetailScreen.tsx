@@ -63,11 +63,11 @@ export function SkillDetailScreen({ route, navigation }: Props) {
       <ScreenBackground mood="chat" />
       <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-          <View style={styles.topBar}>
-            <Pressable onPress={() => navigation.goBack()} style={styles.backButton}>
-              <Feather name="chevron-left" size={28} color="#F8FAFC" />
+          <View style={[styles.topBar, { backgroundColor: colors.background }]}>
+            <Pressable onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
+              <Feather name="chevron-left" size={24} color={colors.text} />
             </Pressable>
-            <Text style={styles.pageTitle}>Skill Details</Text>
+            <Text style={[styles.pageTitle, { color: colors.text }]}>Skill Details</Text>
           </View>
 
           <LinearGradient
@@ -100,11 +100,15 @@ export function SkillDetailScreen({ route, navigation }: Props) {
                       style={({ pressed }) => [
                         styles.bookingButton,
                         styles.darkButton,
-                        { opacity: pressed ? 0.9 : 1 },
+                        {
+                          backgroundColor: colors.surfaceMuted,
+                          borderColor: colors.border,
+                          opacity: pressed ? 0.9 : 1,
+                        },
                       ]}
                     >
-                      <Feather name="message-circle" size={20} color="#F8FAFC" />
-                      <Text style={styles.bookingButtonText}>Message</Text>
+                      <Feather name="message-circle" size={18} color={colors.text} />
+                      <Text style={[styles.bookingButtonText, { color: colors.text }]}>Message</Text>
                     </Pressable>
 
                     <Pressable
@@ -112,11 +116,11 @@ export function SkillDetailScreen({ route, navigation }: Props) {
                       style={({ pressed }) => [
                         styles.bookingButton,
                         styles.primaryButton,
-                        { opacity: pressed ? 0.92 : 1 },
+                        { backgroundColor: colors.primary, opacity: pressed ? 0.92 : 1 },
                       ]}
                     >
-                      <Feather name="calendar" size={20} color="#FFFFFF" />
-                      <Text style={styles.bookingButtonText}>Book Session</Text>
+                      <Feather name="calendar" size={18} color="#FFFFFF" />
+                      <Text style={[styles.bookingButtonText, { color: "#FFFFFF" }]}>Book Session</Text>
                     </Pressable>
                   </View>
                 </View>
@@ -199,19 +203,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.xl,
     paddingBottom: spacing.md,
-    backgroundColor: "#030B14",
   },
   backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.08)",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
   },
   pageTitle: {
     ...typography.h3,
-    color: "#F8FAFC",
     marginLeft: spacing.md,
   },
 
@@ -222,7 +223,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xl,
     paddingBottom: spacing.xl,
     paddingHorizontal: spacing.lg,
-    backgroundColor: "#0E1E31",
   },
   heroContent: {},
   priceBadge: {
@@ -274,7 +274,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: 1,
     padding: spacing.lg,
-    backgroundColor: "#111B2A",
   },
   bookingPanel: {
     flexDirection: "row",
@@ -293,22 +292,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   darkButton: {
-    backgroundColor: "rgba(148,163,184,0.12)",
     borderWidth: 1,
-    borderColor: "rgba(148,163,184,0.16)",
   },
   primaryButton: {
-    backgroundColor: "#3B82F6",
-    shadowColor: "#3B82F6",
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    elevation: 3,
   },
   bookingButtonText: {
     ...typography.bodyMedium,
-    color: "#F8FAFC",
-    fontWeight: "700",
+    fontWeight: "600",
   },
 
   statsRow: {
