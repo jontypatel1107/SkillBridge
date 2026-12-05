@@ -1,5 +1,6 @@
 import { Server as HttpServer } from "http";
 import { Server, Socket } from "socket.io";
+import { Types } from "mongoose";
 import { verifyAccessToken } from "../utils/jwt";
 import { Message } from "../models/Message";
 import { notify } from "../services/notificationService";
@@ -40,13 +41,16 @@ export function initSocket(httpServer: HttpServer): Server {
 
     socket.on("message:send", async (payload: { recipientId: string; text?: string; imageUrl?: string; bookingId?: string }) => {
       try {
-        const { recipientId, text, imageUrl, bookingId } = payload;
-        if (!recipientId || (!text && !imageUrl)) return;
+        const { recipientId, text, imageUrl, bookingId } = payload ?? {};
+        const cleanText = text?.trim().slice(0, 2000);
+        if (!recipientId || !Types.ObjectId.isValid(recipientId) || recipientId === userId) return;
+        if (!cleanText && !imageUrl) return;
+        if (bookingId && !Types.ObjectId.isValid(bookingId)) return;
 
         const message = await Message.create({
           sender: userId,
           recipient: recipientId,
-          text,
+          text: cleanText,
           imageUrl,
           booking: bookingId,
         });
@@ -60,7 +64,7 @@ export function initSocket(httpServer: HttpServer): Server {
             recipient: recipientId,
             type: "new_message",
             title: "New message",
-            body: text ? text.slice(0, 100) : "Sent you an image",
+            body: cleanText ? cleanText.slice(0, 100) : "Sent you an image",
             relatedId: message._id,
           });
         }
@@ -70,15 +74,20 @@ export function initSocket(httpServer: HttpServer): Server {
     });
 
     socket.on("typing:start", ({ recipientId }: { recipientId: string }) => {
-      io.to(recipientId).emit("typing:start", { userId });
+      if (recipientId && Types.ObjectId.isValid(recipientId)) {
+        io.to(recipientId).emit("typing:start", { userId });
+      }
     });
 
     socket.on("typing:stop", ({ recipientId }: { recipientId: string }) => {
-      io.to(recipientId).emit("typing:stop", { userId });
+      if (recipientId && Types.ObjectId.isValid(recipientId)) {
+        io.to(recipientId).emit("typing:stop", { userId });
+      }
     });
 
     socket.on("message:read", async ({ otherUserId }: { otherUserId: string }) => {
       try {
+        if (!otherUserId || !Types.ObjectId.isValid(otherUserId)) return;
         await Message.updateMany(
           { sender: otherUserId, recipient: userId, readAt: { $exists: false } },
           { readAt: new Date() }
