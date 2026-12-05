@@ -13,6 +13,7 @@ export interface ILearningPlan extends Document {
   goal: string;
   durationDays: number;
   weeks: RoadmapWeek[];
+  completedTasks: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -34,6 +35,7 @@ const learningPlanSchema = new Schema<ILearningPlan>(
     goal: { type: String, required: true, maxlength: 300 },
     durationDays: { type: Number, required: true, min: 1, max: 365 },
     weeks: [roadmapWeekSchema],
+    completedTasks: { type: [String], default: [] },
   },
   { timestamps: true }
 );

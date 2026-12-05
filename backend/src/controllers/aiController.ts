@@ -8,7 +8,7 @@ import { User } from "../models/User";
 import { ApiError, ok } from "../utils/apiResponse";
 import { AuthedRequest } from "../middleware/auth";
 import { generateJsonWithGemini } from "../services/geminiClient";
-import { GenerateRoadmapInput, ChatSummaryInput } from "../validators/aiValidators";
+import { GenerateRoadmapInput, ChatSummaryInput, ToggleRoadmapTaskInput } from "../validators/aiValidators";
 
 export async function generateRoadmap(req: AuthedRequest, res: Response) {
   const { goal, durationDays } = req.body as GenerateRoadmapInput;
@@ -82,6 +82,55 @@ Include all ${weekCount} weeks. Keep dailyTasks concrete and actionable, 3-5 per
 export async function listMyRoadmaps(req: AuthedRequest, res: Response) {
   const plans = await LearningPlan.find({ user: req.user!.id }).sort({ createdAt: -1 });
   return ok(res, { plans });
+}
+
+export async function toggleRoadmapTask(req: AuthedRequest, res: Response) {
+  if (!Types.ObjectId.isValid(req.params.id)) {
+    throw new ApiError(400, "Invalid roadmap id");
+  }
+
+  const { taskKey, completed } = req.body as ToggleRoadmapTaskInput;
+  const [weekStr, idxStr] = taskKey.split(":");
+  const weekNum = Number(weekStr);
+  const taskIdx = Number(idxStr);
+
+  const existing = await LearningPlan.findOne({ _id: req.params.id, user: req.user!.id });
+  if (!existing) {
+    throw new ApiError(404, "Roadmap not found");
+  }
+
+  const targetWeek = existing.weeks.find((w) => w.week === weekNum);
+  if (!targetWeek || taskIdx < 0 || taskIdx >= targetWeek.dailyTasks.length) {
+    throw new ApiError(400, "Task does not exist in this roadmap");
+  }
+
+  const updateOp = completed
+    ? { $addToSet: { completedTasks: taskKey } }
+    : { $pull: { completedTasks: taskKey } };
+
+  const plan = await LearningPlan.findOneAndUpdate(
+    { _id: req.params.id, user: req.user!.id },
+    updateOp,
+    { new: true }
+  );
+
+  return ok(res, { plan });
+}
+
+export async function deleteRoadmap(req: AuthedRequest, res: Response) {
+  if (!Types.ObjectId.isValid(req.params.id)) {
+    throw new ApiError(400, "Invalid roadmap id");
+  }
+
+  const deleted = await LearningPlan.findOneAndDelete({
+    _id: req.params.id,
+    user: req.user!.id,
+  });
+  if (!deleted) {
+    throw new ApiError(404, "Roadmap not found");
+  }
+
+  return ok(res, { message: "Roadmap deleted" });
 }
 
 export async function chatSummary(req: AuthedRequest, res: Response) {
