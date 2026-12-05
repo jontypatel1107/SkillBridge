@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import { getShadow } from "@/theme/shadows";
 import { Button } from "@/components/Button";
 import { LocationMap } from "@/components/LocationMap";
 import { ScreenBackground } from "@/components/ScreenBackground";
-import { useCreateBookingMutation } from "@/redux/api/bookingsApi";
+import { useCreateBookingMutation, useGetBookedSlotsQuery } from "@/redux/api/bookingsApi";
 import { makeLocationPicker } from "@/utils/mapPickerBridge";
 import type { PickedLocation } from "@/utils/mapPickerBridge";
 import type { RootStackParamList } from "@/navigation/types";
@@ -57,12 +57,41 @@ export function BookSessionScreen({ route, navigation }: Props) {
 
   const selectedTimeStr = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 
+  const { dayFrom, dayTo } = useMemo(() => {
+    const start = new Date(date);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(date);
+    end.setHours(23, 59, 59, 999);
+    return { dayFrom: start.toISOString(), dayTo: end.toISOString() };
+  }, [date]);
+
+  const { data: bookedRanges = [], refetch: refetchSlots } = useGetBookedSlotsQuery({
+    skillId,
+    from: dayFrom,
+    to: dayTo,
+  });
+
   const isSlotPast = (slot: string) => {
     const [h, m] = slot.split(":").map(Number);
     const candidate = new Date(date);
     candidate.setHours(h, m, 0, 0);
     return candidate.getTime() <= Date.now();
   };
+
+  const isSlotBooked = (slot: string) => {
+    const [h, m] = slot.split(":").map(Number);
+    const slotStart = new Date(date);
+    slotStart.setHours(h, m, 0, 0);
+    const sMs = slotStart.getTime();
+    const eMs = sMs + durationMinutes * 60 * 1000;
+    return bookedRanges.some((r) => {
+      const rStart = new Date(r.start).getTime();
+      const rEnd = new Date(r.end).getTime();
+      return sMs < rEnd && eMs > rStart;
+    });
+  };
+
+  const selectedSlotUnavailable = isSlotPast(selectedTimeStr) || isSlotBooked(selectedTimeStr);
 
   const openMapPicker = () => {
     const pick = makeLocationPicker(navigation.navigate as any);
@@ -85,7 +114,7 @@ export function BookSessionScreen({ route, navigation }: Props) {
       }).unwrap();
       navigation.replace("BookingSuccess", { bookingId: booking._id });
     } catch {
-      // surfaced via `error` below
+      refetchSlots();
     }
   };
 
@@ -212,7 +241,9 @@ export function BookSessionScreen({ route, navigation }: Props) {
         <View style={styles.timeGrid}>
           {TIME_SLOTS.map((slot) => {
             const isActive = selectedTimeStr === slot;
-            const disabled = isSlotPast(slot);
+            const past = isSlotPast(slot);
+            const booked = isSlotBooked(slot);
+            const disabled = past || booked;
             return (
               <Pressable
                 key={slot}
@@ -226,8 +257,8 @@ export function BookSessionScreen({ route, navigation }: Props) {
                 style={[
                   styles.timeSlot,
                   {
-                    backgroundColor: isActive ? colors.primary : colors.surface,
-                    borderColor: isActive ? colors.primary : colors.border,
+                    backgroundColor: isActive && !disabled ? colors.primary : colors.surface,
+                    borderColor: isActive && !disabled ? colors.primary : colors.border,
                     opacity: disabled ? 0.4 : 1,
                   },
                 ]}
@@ -235,11 +266,16 @@ export function BookSessionScreen({ route, navigation }: Props) {
                 <Text
                   style={[
                     typography.bodyMedium,
-                    { color: isActive ? "#FFFFFF" : colors.text },
+                    { color: isActive && !disabled ? "#FFFFFF" : colors.text },
                   ]}
                 >
                   {slot}
                 </Text>
+                {booked ? (
+                  <Text style={[typography.tiny, { color: colors.danger, marginTop: 2 }]}>
+                    Booked
+                  </Text>
+                ) : null}
               </Pressable>
             );
           })}
@@ -344,9 +380,14 @@ export function BookSessionScreen({ route, navigation }: Props) {
         label="Confirm Booking"
         onPress={onSubmit}
         loading={isLoading}
-        disabled={(mode === "offline" && !location) || date.getTime() <= Date.now()}
+        disabled={(mode === "offline" && !location) || selectedSlotUnavailable}
         style={{ marginTop: spacing.lg }}
       />
+      {selectedSlotUnavailable ? (
+        <Text style={[typography.caption, { color: colors.warning, textAlign: "center", marginTop: spacing.sm }]}>
+          Selected time overlaps an existing booking or is in the past
+        </Text>
+      ) : null}
       {mode === "offline" && !location ? (
         <Text style={[typography.caption, { color: colors.warning, textAlign: "center", marginTop: spacing.sm }]}>
           Choose a meeting location to continue

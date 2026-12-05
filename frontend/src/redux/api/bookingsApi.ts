@@ -9,11 +9,28 @@ interface CreateBookingBody {
   location?: { lng: number; lat: number; label?: string };
 }
 
+interface AvailabilityParams {
+  skillId: string;
+  from: string;
+  to: string;
+}
+
+export interface BookedRange {
+  start: string;
+  end: string;
+}
+
 export const bookingsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     myBookings: builder.query<Booking[], { status?: BookingStatus } | void>({
       query: (params) => ({ url: "/bookings", params: params ?? {} }),
       transformResponse: (res: ApiSuccess<{ bookings: Booking[] }>) => res.data.bookings,
+      providesTags: ["Booking"],
+    }),
+    getBookedSlots: builder.query<BookedRange[], AvailabilityParams>({
+      query: (params) => ({ url: "/bookings/availability", params }),
+      transformResponse: (res: ApiSuccess<{ bookedRanges: BookedRange[] }>) =>
+        res.data.bookedRanges,
       providesTags: ["Booking"],
     }),
     getBooking: builder.query<Booking, string>({
@@ -39,6 +56,7 @@ export const bookingsApi = api.injectEndpoints({
 
 export const {
   useMyBookingsQuery,
+  useGetBookedSlotsQuery,
   useGetBookingQuery,
   useCreateBookingMutation,
   useUpdateBookingStatusMutation,
