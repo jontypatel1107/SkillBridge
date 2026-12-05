@@ -17,6 +17,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
 import { getShadow } from "@/theme/shadows";
 import { Avatar } from "@/components/Avatar";
+import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Chip } from "@/components/Chip";
@@ -27,6 +28,7 @@ import { useAppDispatch, useAppSelector } from "@/hooks/redux";
 import { setUnauthenticated, updateUser } from "@/redux/slices/authSlice";
 import { useLogoutMutation } from "@/redux/api/authApi";
 import { useGetMyGamificationQuery, useUpdateAvatarMutation } from "@/redux/api/userApi";
+import { useMyNotificationsQuery } from "@/redux/api/notificationsApi";
 import { tokenStorage } from "@/utils/tokenStorage";
 import { disconnectSocket } from "@/services/socket";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -41,7 +43,9 @@ export function ProfileScreen({ navigation }: Props) {
   const user = useAppSelector((s) => s.auth.user);
   const [logout, { isLoading }] = useLogoutMutation();
   const { data: gamification } = useGetMyGamificationQuery();
+  const { data: notifData } = useMyNotificationsQuery(undefined, { pollingInterval: 30000 });
   const [updateAvatar, { isLoading: avatarUploading }] = useUpdateAvatarMutation();
+  const unreadNotifs = notifData?.unreadCount ?? 0;
 
   const levelProgress =
     gamification && gamification.xpNeededForLevel > 0
@@ -101,6 +105,7 @@ export function ProfileScreen({ navigation }: Props) {
     subtitle?: string;
     onPress: () => void;
     color?: string;
+    badge?: number;
   }[] = [
     {
       icon: "edit-2",
@@ -143,7 +148,8 @@ export function ProfileScreen({ navigation }: Props) {
     {
       icon: "bell",
       label: "Notifications",
-      subtitle: "Stay updated",
+      subtitle: unreadNotifs > 0 ? `${unreadNotifs} unread` : "Stay updated",
+      badge: unreadNotifs,
       onPress: () => navigation.navigate("Notifications"),
     },
     {
@@ -356,6 +362,9 @@ export function ProfileScreen({ navigation }: Props) {
                     </Text>
                   ) : null}
                 </View>
+                {item.badge && item.badge > 0 ? (
+                  <Badge count={item.badge} style={{ marginRight: spacing.sm }} />
+                ) : null}
                 <Feather name="chevron-right" size={18} color={colors.textMuted} />
               </View>
             </Pressable>

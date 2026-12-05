@@ -5,6 +5,7 @@ import {
   FlatList,
   StyleSheet,
   Pressable,
+  RefreshControl,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -22,11 +23,15 @@ import {
 } from "@/redux/api/notificationsApi";
 
 const NOTIFICATION_ICONS: Record<string, { icon: string; color: string }> = {
-  booking: { icon: "calendar", color: "#2563EB" },
-  message: { icon: "message-circle", color: "#0284C7" },
-  review: { icon: "star", color: "#F59E0B" },
-  achievement: { icon: "award", color: "#10B981" },
-  recommendation: { icon: "zap", color: "#4F46E5" },
+  booking_requested: { icon: "calendar", color: "#2563EB" },
+  booking_confirmed: { icon: "check-circle", color: "#10B981" },
+  booking_completed: { icon: "award", color: "#10B981" },
+  booking_cancelled: { icon: "x-circle", color: "#EF4444" },
+  new_message: { icon: "message-circle", color: "#0284C7" },
+  new_review: { icon: "star", color: "#F59E0B" },
+  new_follower: { icon: "user-plus", color: "#4F46E5" },
+  badge_unlocked: { icon: "award", color: "#F59E0B" },
+  level_up: { icon: "trending-up", color: "#2563EB" },
   default: { icon: "bell", color: "#64748B" },
 };
 
@@ -48,7 +53,7 @@ function timeAgo(dateStr: string): string {
 
 export function NotificationsScreen() {
   const { colors } = useTheme();
-  const { data, isLoading } = useMyNotificationsQuery();
+  const { data, isLoading, isFetching, refetch } = useMyNotificationsQuery();
   const [markRead] = useMarkNotificationReadMutation();
   const [markAllRead, { isLoading: isMarkingAll }] = useMarkAllReadMutation();
 
@@ -83,9 +88,12 @@ export function NotificationsScreen() {
             keyExtractor={(item) => item._id}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} />
+            }
             ListEmptyComponent={
               <EmptyState
-                icon="🔔"
+                icon="bell"
                 title="You're all caught up"
                 subtitle="No new notifications to show."
               />

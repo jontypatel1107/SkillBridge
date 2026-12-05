@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useMemo } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,7 +9,13 @@ import { ExploreStackNavigator } from "./ExploreStackNavigator";
 import { BookingsStackNavigator } from "./BookingsStackNavigator";
 import { ChatStackNavigator } from "./ChatStackNavigator";
 import { ProfileStackNavigator } from "./ProfileStackNavigator";
+import { Badge } from "@/components/Badge";
 import { useTheme } from "@/theme/ThemeProvider";
+import { useMyNotificationsQuery } from "@/redux/api/notificationsApi";
+import { useConversationsQuery } from "@/redux/api/chatApi";
+import { api } from "@/redux/api/baseApi";
+import { connectSocket } from "@/services/socket";
+import { useAppDispatch } from "@/hooks/redux";
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -29,7 +35,45 @@ const TAB_CONFIG: Record<
 export function MainNavigator() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const dispatch = useAppDispatch();
   const bottomPad = Math.max(insets.bottom, Platform.OS === "ios" ? 16 : 8);
+
+  const { data: notifData } = useMyNotificationsQuery(undefined, { pollingInterval: 30000 });
+  const { data: conversations } = useConversationsQuery(undefined, { pollingInterval: 30000 });
+
+  const unreadNotifs = notifData?.unreadCount ?? 0;
+  const unreadMessages = useMemo(
+    () => (conversations ?? []).reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [conversations]
+  );
+
+  useEffect(() => {
+    let active = true;
+    let cleanup: (() => void) | undefined;
+
+    connectSocket().then((socket) => {
+      if (!active) return;
+      const onNotif = () => {
+        dispatch(api.util.invalidateTags(["Notification"]));
+      };
+      const onChat = () => {
+        dispatch(api.util.invalidateTags(["Chat"]));
+      };
+      socket.on("notification:new", onNotif);
+      socket.on("message:new", onChat);
+      socket.on("message:read", onChat);
+      cleanup = () => {
+        socket.off("notification:new", onNotif);
+        socket.off("message:new", onChat);
+        socket.off("message:read", onChat);
+      };
+    });
+
+    return () => {
+      active = false;
+      cleanup?.();
+    };
+  }, [dispatch]);
 
   return (
     <Tab.Navigator
@@ -59,6 +103,12 @@ export function MainNavigator() {
               ]}
             >
               <Feather name={config.icon} size={20} color={color} />
+              {route.name === "ChatTab" && unreadMessages > 0 ? (
+                <Badge count={unreadMessages} style={styles.tabCountBadge} />
+              ) : null}
+              {route.name === "ProfileTab" && unreadNotifs > 0 ? (
+                <Badge dot color={colors.danger} style={styles.tabDotBadge} />
+              ) : null}
             </View>
           );
         },
@@ -85,5 +135,16 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
+  },
+  tabCountBadge: {
+    position: "absolute",
+    top: -4,
+    right: -6,
+    transform: [{ scale: 0.85 }],
+  },
+  tabDotBadge: {
+    position: "absolute",
+    top: 2,
+    right: 6,
   },
 });

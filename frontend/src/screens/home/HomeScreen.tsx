@@ -17,10 +17,12 @@ import { getShadow } from "@/theme/shadows";
 import { categoryGradients } from "@/theme/gradients";
 import { useSearchSkillsQuery } from "@/redux/api/skillsApi";
 import { useRecommendedMentorsQuery, useSuggestedSkillsQuery } from "@/redux/api/aiApi";
+import { useMyNotificationsQuery } from "@/redux/api/notificationsApi";
 import { useAppSelector } from "@/hooks/redux";
 import { usePresence } from "@/hooks/usePresence";
 import { SkillCategory } from "@/types";
 import { Avatar } from "@/components/Avatar";
+import { Badge } from "@/components/Badge";
 import { MentorCard } from "@/components/MentorCard";
 import { SkillCard } from "@/components/SkillCard";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -58,6 +60,10 @@ export function HomeScreen({ navigation }: Props) {
   const { data, isLoading, isFetching, refetch } = useSearchSkillsQuery({ sort: "newest" });
   const { data: recommended, isLoading: mentorsLoading } = useRecommendedMentorsQuery();
   const { data: suggested, isLoading: suggestionsLoading } = useSuggestedSkillsQuery();
+  const { data: notifData, refetch: refetchNotifs } = useMyNotificationsQuery(undefined, {
+    pollingInterval: 30000,
+  });
+  const unreadNotifs = notifData?.unreadCount ?? 0;
 
   const skills = useMemo(() => data?.skills ?? [], [data]);
 
@@ -75,7 +81,13 @@ export function HomeScreen({ navigation }: Props) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={isFetching && !isLoading} onRefresh={refetch} />
+            <RefreshControl
+              refreshing={isFetching && !isLoading}
+              onRefresh={() => {
+                refetch();
+                refetchNotifs();
+              }}
+            />
           }
         >
           {/* Top App Bar */}
@@ -119,6 +131,9 @@ export function HomeScreen({ navigation }: Props) {
                   ]}
                 >
                   <Feather name="bell" size={18} color={colors.text} />
+                  {unreadNotifs > 0 ? (
+                    <Badge count={unreadNotifs} style={styles.bellBadge} />
+                  ) : null}
                 </Pressable>
 
                 <Pressable
@@ -373,6 +388,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+  },
+  bellBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    transform: [{ scale: 0.85 }],
   },
   searchTrigger: {
     flexDirection: "row",
