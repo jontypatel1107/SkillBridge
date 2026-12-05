@@ -7,8 +7,8 @@ const PROBE_TIMEOUT = 2000;
 const SCAN_CONCURRENCY = 30;
 const SCAN_TIMEOUT_MS = 1400;
 
-const ENV_API = process.env.EXPO_PUBLIC_API_URL;
-const ENV_SOCKET = process.env.EXPO_PUBLIC_SOCKET_URL;
+const ENV_API = process.env.EXPO_PUBLIC_API_URL?.trim();
+const ENV_SOCKET = process.env.EXPO_PUBLIC_SOCKET_URL?.trim();
 const DEFAULT_PORT = 5000;
 
 type ServerUrls = { apiUrl: string; socketUrl: string };
@@ -41,6 +41,19 @@ function portFromUrl(url?: string | null): number | null {
   if (!url) return null;
   const match = url.match(/^https?:\/\/[^/:]+:(\d+)/);
   return match ? Number(match[1]) : null;
+}
+
+function isLocalOrLanHost(host: string): boolean {
+  if (host === "localhost" || host === "127.0.0.1" || host === "10.0.2.2") return true;
+  if (/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return true;
+  return false;
+}
+
+function isRemoteProductionUrl(url?: string): boolean {
+  if (!url) return false;
+  if (url.startsWith("https://")) return true;
+  const host = hostFromUrl(url);
+  return !!host && !isLocalOrLanHost(host);
 }
 
 async function getPhoneIp(): Promise<string | null> {
@@ -124,14 +137,28 @@ async function scanForBackend(seedIps: string[], ports: number[]): Promise<Serve
 }
 
 async function resolve(): Promise<ServerUrls & { found: boolean }> {
+  // In production builds pointing at an HTTPS / cloud host, return the exact
+  // configured URLs immediately without rewriting to http://host:5000 or scanning LAN.
+  if (isRemoteProductionUrl(ENV_API) && ENV_API) {
+    const apiUrl = ENV_API.replace(/\/+$/, "");
+    const socketUrl = (ENV_SOCKET ?? apiUrl.replace(/\/api\/?$/, "")).replace(/\/+$/, "");
+    return { apiUrl, socketUrl, found: true };
+  }
+
   const devHost = getDevHost();
   const envHost = hostFromUrl(ENV_API);
-  let port = portFromUrl(ENV_API) ?? DEFAULT_PORT;
+  const port = portFromUrl(ENV_API) ?? DEFAULT_PORT;
 
   const candidates: ServerUrls[] = [];
 
+  if (ENV_API) {
+    candidates.push({
+      apiUrl: ENV_API.replace(/\/+$/, ""),
+      socketUrl: (ENV_SOCKET ?? ENV_API.replace(/\/api\/?$/, "")).replace(/\/+$/, ""),
+    });
+  }
   if (devHost) candidates.push(buildUrls(devHost, port));
-  if (envHost) candidates.push(buildUrls(envHost, port));
+  if (envHost && envHost !== devHost) candidates.push(buildUrls(envHost, port));
 
   let cached: ServerUrls | null = null;
   try {
@@ -145,7 +172,9 @@ async function resolve(): Promise<ServerUrls & { found: boolean }> {
     }
   } catch {}
 
-  const results = await Promise.all(candidates.map(async (c) => ({ urls: c, reachable: await probe(c.apiUrl) })));
+  const results = await Promise.all(
+    candidates.map(async (c) => ({ urls: c, reachable: await probe(`${c.apiUrl}/health`) }))
+  );
   const winner = results.find((r) => r.reachable);
   if (winner) {
     AsyncStorage.setItem(CACHE_KEY, JSON.stringify(winner.urls)).catch(() => {});
@@ -154,7 +183,10 @@ async function resolve(): Promise<ServerUrls & { found: boolean }> {
 
   const phoneIp = await getPhoneIp();
   const ports = Array.from(new Set([port, DEFAULT_PORT]));
-  const scanUrl = await scanForBackend([phoneIp, devHost, envHost, cached ? hostFromUrl(cached.apiUrl) : null].filter(Boolean) as string[], ports);
+  const scanUrl = await scanForBackend(
+    [phoneIp, devHost, envHost, cached ? hostFromUrl(cached.apiUrl) : null].filter(Boolean) as string[],
+    ports
+  );
 
   if (scanUrl) {
     AsyncStorage.setItem(CACHE_KEY, JSON.stringify(scanUrl)).catch(() => {});

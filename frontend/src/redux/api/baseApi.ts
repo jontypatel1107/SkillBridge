@@ -7,7 +7,7 @@ import { refreshSocketToken } from "@/services/socket";
 
 const MAX_RETRIES = 3;
 const RETRY_BASE_DELAY = 1000;
-const DEFAULT_FETCH_TIMEOUT_MS = 15000;
+const DEFAULT_FETCH_TIMEOUT_MS = 35000;
 const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const REFRESH_BUFFER_MS = 60 * 1000;
 
