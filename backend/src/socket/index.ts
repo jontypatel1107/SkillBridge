@@ -11,11 +11,17 @@ interface AuthedSocket extends Socket {
 }
 
 const onlineUsers = new Map<string, Set<string>>();
+let ioInstance: Server | null = null;
+
+export function getIO(): Server | null {
+  return ioInstance;
+}
 
 export function initSocket(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     cors: { origin: env.clientOrigin, credentials: true },
   });
+  ioInstance = io;
 
   io.use((socket: AuthedSocket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
