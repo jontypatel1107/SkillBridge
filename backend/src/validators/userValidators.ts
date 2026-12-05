@@ -39,7 +39,19 @@ export const avatarUploadSchema = z.object({
     }),
 });
 
+export const pushTokenSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(10)
+    .max(255)
+    .refine((t) => /^(ExponentPushToken|ExpoPushToken)\[[^\]]+\]$/.test(t), {
+      message: "Must be a valid Expo push token",
+    }),
+});
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type NearbyQuery = z.infer<typeof nearbyQuerySchema>;
 export type LeaderboardQuery = z.infer<typeof leaderboardQuerySchema>;
 export type AvatarUploadInput = z.infer<typeof avatarUploadSchema>;
+export type PushTokenInput = z.infer<typeof pushTokenSchema>;

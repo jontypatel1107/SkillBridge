@@ -3,7 +3,13 @@ import * as userController from "../controllers/userController";
 import { validate } from "../middleware/validate";
 import { validateQuery } from "../middleware/validateQuery";
 import { requireAuth, optionalAuth } from "../middleware/auth";
-import { updateProfileSchema, nearbyQuerySchema, leaderboardQuerySchema, avatarUploadSchema } from "../validators/userValidators";
+import {
+  updateProfileSchema,
+  nearbyQuerySchema,
+  leaderboardQuerySchema,
+  avatarUploadSchema,
+  pushTokenSchema,
+} from "../validators/userValidators";
 
 const router = Router();
 
@@ -14,6 +20,8 @@ router.get("/:username", optionalAuth, userController.getPublicProfile); // must
 
 router.patch("/me", requireAuth, validate(updateProfileSchema), userController.updateProfile);
 router.post("/me/avatar", requireAuth, validate(avatarUploadSchema), userController.uploadAvatar);
+router.post("/me/push-token", requireAuth, validate(pushTokenSchema), userController.registerPushToken);
+router.delete("/me/push-token", requireAuth, validate(pushTokenSchema), userController.unregisterPushToken);
 router.post("/:id/follow", requireAuth, userController.followUser);
 router.delete("/:id/follow", requireAuth, userController.unfollowUser);
 

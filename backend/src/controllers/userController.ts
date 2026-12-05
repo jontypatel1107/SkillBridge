@@ -9,6 +9,7 @@ import {
   NearbyQuery,
   LeaderboardQuery,
   AvatarUploadInput,
+  PushTokenInput,
 } from "../validators/userValidators";
 import { notify } from "../services/notificationService";
 import { onFollowerGained, getGamificationSummary, levelTitle } from "../services/gamificationService";
@@ -220,4 +221,30 @@ export async function uploadAvatar(req: AuthedRequest, res: Response) {
   }
 
   return ok(res, { user });
+}
+
+export async function registerPushToken(req: AuthedRequest, res: Response) {
+  const { token } = req.body as PushTokenInput;
+
+  await Promise.all([
+    User.updateMany(
+      { _id: { $ne: req.user!.id }, pushTokens: token },
+      { $pull: { pushTokens: token } }
+    ),
+    User.findByIdAndUpdate(req.user!.id, {
+      $addToSet: { pushTokens: token },
+    }),
+  ]);
+
+  return ok(res, { registered: true });
+}
+
+export async function unregisterPushToken(req: AuthedRequest, res: Response) {
+  const { token } = req.body as PushTokenInput;
+
+  await User.findByIdAndUpdate(req.user!.id, {
+    $pull: { pushTokens: token },
+  });
+
+  return ok(res, { unregistered: true });
 }
