@@ -17,9 +17,17 @@ export function getIO(): Server | null {
   return ioInstance;
 }
 
+function isValidImagePayload(url?: string): boolean {
+  if (!url) return false;
+  if (url.length > 1_500_000) return false;
+  if (/^https?:\/\/.+/i.test(url)) return true;
+  return /^data:image\/(jpeg|jpg|png|webp|gif|heic);base64,[A-Za-z0-9+/=]+$/.test(url);
+}
+
 export function initSocket(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     cors: { origin: env.clientOrigin, credentials: true },
+    maxHttpBufferSize: 2_000_000,
   });
   ioInstance = io;
 
@@ -45,39 +53,62 @@ export function initSocket(httpServer: HttpServer): Server {
     socket.join(userId);
     io.emit("presence:online", { userId });
 
-    socket.on("message:send", async (payload: { recipientId: string; text?: string; imageUrl?: string; bookingId?: string }) => {
-      try {
-        const { recipientId, text, imageUrl, bookingId } = payload ?? {};
-        const cleanText = text?.trim().slice(0, 2000);
-        if (!recipientId || !Types.ObjectId.isValid(recipientId) || recipientId === userId) return;
-        if (!cleanText && !imageUrl) return;
-        if (bookingId && !Types.ObjectId.isValid(bookingId)) return;
+    socket.on(
+      "message:send",
+      async (
+        payload: { recipientId: string; text?: string; imageUrl?: string; bookingId?: string },
+        ack?: (res: { ok: boolean; message?: any; error?: string }) => void
+      ) => {
+        try {
+          const { recipientId, text, imageUrl, bookingId } = payload ?? {};
+          const cleanText = text?.trim().slice(0, 2000);
+          const cleanImage = imageUrl?.trim();
 
-        const message = await Message.create({
-          sender: userId,
-          recipient: recipientId,
-          text: cleanText,
-          imageUrl,
-          booking: bookingId,
-        });
+          if (!recipientId || !Types.ObjectId.isValid(recipientId) || recipientId === userId) {
+            ack?.({ ok: false, error: "Invalid recipient" });
+            return;
+          }
+          if (cleanImage && !isValidImagePayload(cleanImage)) {
+            ack?.({ ok: false, error: "Invalid or oversized image" });
+            return;
+          }
+          if (!cleanText && !cleanImage) {
+            ack?.({ ok: false, error: "Empty message" });
+            return;
+          }
+          if (bookingId && !Types.ObjectId.isValid(bookingId)) {
+            ack?.({ ok: false, error: "Invalid bookingId" });
+            return;
+          }
 
-        io.to(recipientId).emit("message:new", message);
-        io.to(userId).emit("message:new", message);
-
-        const recipientOnline = onlineUsers.has(recipientId);
-        if (!recipientOnline) {
-          await notify({
+          const message = await Message.create({
+            sender: userId,
             recipient: recipientId,
-            type: "new_message",
-            title: "New message",
-            body: cleanText ? cleanText.slice(0, 100) : "Sent you an image",
-            relatedId: message._id,
+            text: cleanText,
+            imageUrl: cleanImage,
+            booking: bookingId,
           });
+
+          io.to(recipientId).emit("message:new", message);
+          io.to(userId).emit("message:new", message);
+          ack?.({ ok: true, message });
+
+          const recipientOnline = onlineUsers.has(recipientId);
+          if (!recipientOnline) {
+            await notify({
+              recipient: recipientId,
+              type: "new_message",
+              title: "New message",
+              body: cleanText ? cleanText.slice(0, 100) : "Sent you an image",
+              relatedId: message._id,
+            });
+          }
+        } catch (err) {
+          console.error("[socket] message:send error:", err);
+          ack?.({ ok: false, error: "Failed to send message" });
         }
-      } catch (err) {
-        console.error("[socket] message:send error:", err);
       }
-    });
+    );
 
     socket.on("typing:start", ({ recipientId }: { recipientId: string }) => {
       if (recipientId && Types.ObjectId.isValid(recipientId)) {
