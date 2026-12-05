@@ -52,6 +52,7 @@ export type ProfileStackParamList = {
   Roadmaps: undefined;
   Leaderboard: undefined;
   Notifications: undefined;
+  AdminPanel: undefined;
 };
 
 export type MainTabParamList = {

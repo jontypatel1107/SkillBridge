@@ -15,6 +15,7 @@ import { BookingSuccessScreen } from "@/screens/bookings/BookingSuccessScreen";
 import { RoadmapScreen } from "@/screens/ai/RoadmapScreen";
 import { NotificationsScreen } from "@/screens/notifications/NotificationsScreen";
 import { LeaderboardScreen } from "@/screens/profile/LeaderboardScreen";
+import { AdminPanelScreen } from "@/screens/admin/AdminPanelScreen";
 import { useTheme } from "@/theme/ThemeProvider";
 import { getStackScreenOptions } from "./stackOptions";
 
@@ -40,6 +41,7 @@ export function ProfileStackNavigator() {
       <Stack.Screen name="Roadmaps" component={RoadmapScreen} options={{ title: "AI Roadmaps", headerBackTitle: "Back" }} />
       <Stack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard", headerBackTitle: "Back" }} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifications", headerBackTitle: "Back" }} />
+      <Stack.Screen name="AdminPanel" component={AdminPanelScreen} options={{ title: "Admin Panel", headerBackTitle: "Back" }} />
     </Stack.Navigator>
   );
 }
