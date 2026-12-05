@@ -44,6 +44,11 @@ export type ProfileStackParamList = {
   MyListings: undefined;
   CreateSkill: undefined;
   EditSkill: { skillId: string };
+  SavedSkills: undefined;
+  SkillDetail: { skillId: string };
+  MentorDetail: { username: string; mentor: User };
+  BookSession: { skillId: string };
+  BookingSuccess: { bookingId: string };
   Roadmaps: undefined;
   Leaderboard: undefined;
   Notifications: undefined;

@@ -33,6 +33,21 @@ export const skillsApi = api.injectEndpoints({
       transformResponse: (res: ApiSuccess<{ skills: Skill[] }>) => res.data.skills,
       providesTags: ["Skill"],
     }),
+    savedSkills: builder.query<Skill[], void>({
+      query: () => "/skills/saved/mine",
+      transformResponse: (res: ApiSuccess<{ skills: Skill[] }>) => res.data.skills,
+      providesTags: ["Skill"],
+    }),
+    saveSkill: builder.mutation<{ saved: boolean; skillId: string }, string>({
+      query: (id) => ({ url: `/skills/${id}/save`, method: "POST" }),
+      transformResponse: (res: ApiSuccess<{ saved: boolean; skillId: string }>) => res.data,
+      invalidatesTags: ["Skill"],
+    }),
+    unsaveSkill: builder.mutation<{ saved: boolean; skillId: string }, string>({
+      query: (id) => ({ url: `/skills/${id}/save`, method: "DELETE" }),
+      transformResponse: (res: ApiSuccess<{ saved: boolean; skillId: string }>) => res.data,
+      invalidatesTags: ["Skill"],
+    }),
     createSkill: builder.mutation<Skill, Partial<Skill>>({
       query: (body) => ({ url: "/skills", method: "POST", body }),
       transformResponse: (res: ApiSuccess<{ skill: Skill }>) => res.data.skill,
@@ -54,6 +69,9 @@ export const {
   useSearchSkillsQuery,
   useGetSkillQuery,
   useMyListingsQuery,
+  useSavedSkillsQuery,
+  useSaveSkillMutation,
+  useUnsaveSkillMutation,
   useCreateSkillMutation,
   useUpdateSkillMutation,
   useDeleteSkillMutation,

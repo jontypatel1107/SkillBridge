@@ -134,6 +134,12 @@ export function ProfileScreen({ navigation }: Props) {
         ]
       : []),
     {
+      icon: "bookmark",
+      label: "Saved Skills",
+      subtitle: "Bookmarked listings",
+      onPress: () => navigation.navigate("SavedSkills"),
+    },
+    {
       icon: "map",
       label: "AI Roadmaps",
       subtitle: "Your personalized learning paths",

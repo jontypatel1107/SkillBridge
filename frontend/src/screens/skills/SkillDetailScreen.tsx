@@ -17,7 +17,13 @@ import { ScreenBackground } from "@/components/ScreenBackground";
 import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
 import { CATEGORY_ICONS } from "@/components/SkillCard";
-import { useGetSkillQuery } from "@/redux/api/skillsApi";
+import { useToast } from "@/components/Toast";
+import {
+  useGetSkillQuery,
+  useSavedSkillsQuery,
+  useSaveSkillMutation,
+  useUnsaveSkillMutation,
+} from "@/redux/api/skillsApi";
 import { useMentorReviewsQuery } from "@/redux/api/reviewsApi";
 import { User } from "@/types";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -27,12 +33,32 @@ type Props = NativeStackScreenProps<HomeStackParamList, "SkillDetail">;
 
 export function SkillDetailScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
+  const toast = useToast();
   const { skillId } = route.params;
   const { data: skill, isLoading } = useGetSkillQuery(skillId);
+  const { data: savedSkills } = useSavedSkillsQuery();
+  const [saveSkill, { isLoading: saving }] = useSaveSkillMutation();
+  const [unsaveSkill, { isLoading: unsaving }] = useUnsaveSkillMutation();
+  const isSaved = (savedSkills ?? []).some((s) => s._id === skillId);
+
   const mentor = skill?.mentor && typeof skill.mentor === "object" ? (skill.mentor as User) : null;
   const { data: reviews } = useMentorReviewsQuery(mentor?.id ?? mentor?._id ?? "", {
     skip: !mentor,
   });
+
+  const handleToggleSave = async () => {
+    try {
+      if (isSaved) {
+        await unsaveSkill(skillId).unwrap();
+        toast.show("Removed from saved skills", "info");
+      } else {
+        await saveSkill(skillId).unwrap();
+        toast.show("Saved to bookmarks", "success");
+      }
+    } catch {
+      toast.show("Could not update bookmark", "error");
+    }
+  };
 
   if (isLoading || !skill) {
     return (
@@ -78,11 +104,34 @@ export function SkillDetailScreen({ route, navigation }: Props) {
                 </Text>
               </View>
 
-              <View style={[styles.priceBadge, { backgroundColor: colors.primaryMuted }]}>
-                <Text style={[typography.h3, { color: colors.primary }]}>
-                  ${skill.hourlyPrice}
-                </Text>
-                <Text style={[typography.caption, { color: colors.primary }]}>/hr</Text>
+              <View style={styles.topRightRow}>
+                <View style={[styles.priceBadge, { backgroundColor: colors.primaryMuted }]}>
+                  <Text style={[typography.h3, { color: colors.primary }]}>
+                    ${skill.hourlyPrice}
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.primary }]}>/hr</Text>
+                </View>
+
+                <Pressable
+                  onPress={handleToggleSave}
+                  disabled={saving || unsaving}
+                  accessibilityRole="button"
+                  accessibilityLabel={isSaved ? "Remove bookmark" : "Save skill"}
+                  style={({ pressed }) => [
+                    styles.bookmarkBtn,
+                    {
+                      backgroundColor: isSaved ? colors.primaryMuted : colors.surfaceMuted,
+                      borderColor: isSaved ? colors.primary : colors.border,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <Feather
+                    name="bookmark"
+                    size={17}
+                    color={isSaved ? colors.primary : colors.textMuted}
+                  />
+                </Pressable>
               </View>
             </View>
 
@@ -276,6 +325,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 5,
     borderRadius: radii.full,
+  },
+  topRightRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  bookmarkBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.full,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   actionsRow: {
     flexDirection: "row",
