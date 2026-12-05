@@ -6,14 +6,12 @@ import {
   ScrollView,
   Pressable,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
 import { getShadow } from "@/theme/shadows";
-import { gradients } from "@/theme/gradients";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -72,22 +70,18 @@ export function RoadmapScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* AI Hero */}
-        <View>
-          <LinearGradient
-            colors={gradients.hero.colors as any}
-            start={gradients.hero.start}
-            end={gradients.hero.end}
-            style={styles.hero}
-          >
-            <View style={styles.heroBadge}>
-              <Feather name="cpu" size={22} color="rgba(255,255,255,0.9)" />
-            </View>
-            <Text style={styles.heroTitle}>Your AI Learning Coach</Text>
-            <Text style={styles.heroSubtitle}>
-              Tell me what you want to learn and I'll build a personalized roadmap.
-            </Text>
-          </LinearGradient>
+        {/* Header */}
+        <View style={styles.headerBlock}>
+          <View style={[styles.headerBadge, { backgroundColor: colors.primaryMuted }]}>
+            <Feather name="map" size={14} color={colors.primary} />
+            <Text style={[typography.small, { color: colors.primary }]}>Study Planner</Text>
+          </View>
+          <Text style={[typography.h2, { color: colors.text, marginTop: spacing.sm }]}>
+            Learning Roadmap
+          </Text>
+          <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: 4 }]}>
+            Set your target skill and timeline to generate a week-by-week plan.
+          </Text>
         </View>
 
         {/* Input */}
@@ -275,35 +269,17 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
 
-  // Hero
-  hero: {
-    borderRadius: radii.lg,
-    padding: spacing.xl,
+  headerBlock: {
+    marginBottom: spacing.xs,
+  },
+  headerBadge: {
+    flexDirection: "row",
     alignItems: "center",
-    overflow: "hidden",
-  },
-  heroBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "rgba(255,255,255,0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.22)",
-  },
-  heroTitle: {
-    ...typography.h2,
-    color: "#FFFFFF",
-    marginTop: spacing.md,
-    textAlign: "center",
-  },
-  heroSubtitle: {
-    ...typography.body,
-    color: "rgba(255,255,255,0.8)",
-    textAlign: "center",
-    marginTop: spacing.sm,
-    lineHeight: 22,
+    alignSelf: "flex-start",
+    gap: 6,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.full,
   },
 
   // Input Card

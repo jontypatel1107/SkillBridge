@@ -8,15 +8,14 @@ import {
   Alert,
   ActivityIndicator,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
 import { getShadow } from "@/theme/shadows";
-import { gradients } from "@/theme/gradients";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -37,6 +36,7 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileHome">;
 
 export function ProfileScreen({ navigation }: Props) {
   const { colors, mode, setMode } = useTheme();
+  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
   const [logout, { isLoading }] = useLogoutMutation();
@@ -170,14 +170,17 @@ export function ProfileScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
       >
         {/* Profile Header */}
-        <View>
-          <LinearGradient
-            colors={gradients.primary.colors as any}
-            start={gradients.primary.start}
-            end={gradients.primary.end}
-            style={styles.headerGradient}
-          >
-          <View style={styles.avatarContainer}>
+        <View
+          style={[
+            styles.headerSurface,
+            {
+              paddingTop: Math.max(insets.top, spacing.md) + spacing.md,
+              backgroundColor: colors.surface,
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          <View style={[styles.avatarContainer, { borderColor: colors.border }]}>
             <Pressable
               onPress={handlePickAvatar}
               disabled={avatarUploading}
@@ -187,7 +190,7 @@ export function ProfileScreen({ navigation }: Props) {
             >
               <Avatar uri={user?.avatarUrl} name={user?.name ?? "U"} size={80} />
               <View
-                style={[styles.avatarEditBadge, { backgroundColor: colors.primary }]}
+                style={[styles.avatarEditBadge, { backgroundColor: colors.primary, borderColor: colors.surface }]}
               >
                 {avatarUploading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -197,20 +200,26 @@ export function ProfileScreen({ navigation }: Props) {
               </View>
             </Pressable>
           </View>
-          <Text style={styles.profileName}>{user?.name}</Text>
-          <Text style={styles.profileUsername}>@{user?.username}</Text>
-          <View style={styles.roleBadge}>
+          <View style={styles.nameRow}>
+            <Text style={[typography.h2, { color: colors.text }]}>{user?.name}</Text>
+            {user?.isVerified ? (
+              <Feather name="check-circle" size={16} color={colors.primary} />
+            ) : null}
+          </View>
+          <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: 2 }]}>
+            @{user?.username}
+          </Text>
+          <View style={[styles.roleBadge, { backgroundColor: colors.primaryMuted }]}>
             <Feather
               name={user?.role === "mentor" ? "award" : "book-open"}
               size={12}
-              color="rgba(255,255,255,0.9)"
+              color={colors.primary}
             />
-            <Text style={styles.roleText}>
+            <Text style={[typography.small, { color: colors.primary }]}>
               {user?.role === "mentor" ? "Mentor" : "Learner"}
             </Text>
           </View>
-        </LinearGradient>
-      </View>
+        </View>
 
       {/* Home Location */}
       {user?.location?.coordinates ? (
@@ -304,7 +313,13 @@ export function ProfileScreen({ navigation }: Props) {
       </View>
 
       {/* Menu */}
-      <View style={styles.menuSection}>
+      <View
+        style={[
+          styles.menuSection,
+          getShadow(colors, "sm"),
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
         {menuItems.map((item, index) => (
           <React.Fragment key={item.label}>
             <Pressable
@@ -388,14 +403,13 @@ const styles = StyleSheet.create({
   content: { paddingBottom: spacing.xxl },
 
   // Header
-  headerGradient: {
-    paddingTop: spacing.section,
-    paddingBottom: spacing.xl,
+  headerSurface: {
+    paddingBottom: spacing.xl + spacing.sm,
+    borderBottomWidth: 1,
     alignItems: "center",
   },
   avatarContainer: {
-    borderWidth: 3,
-    borderColor: "rgba(255,255,255,0.3)",
+    borderWidth: 2,
     borderRadius: 44,
     padding: 2,
   },
@@ -409,39 +423,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.9)",
   },
-  profileName: {
-    ...typography.h2,
-    color: "#FFFFFF",
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     marginTop: spacing.md,
-  },
-  profileUsername: {
-    ...typography.body,
-    color: "rgba(255,255,255,0.7)",
-    marginTop: 2,
   },
   roleBadge: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.2)",
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    paddingVertical: spacing.xs + 1,
     borderRadius: radii.full,
-    marginTop: spacing.md,
+    marginTop: spacing.sm + 2,
     gap: spacing.xs,
-  },
-  roleText: {
-    ...typography.small,
-    color: "#FFFFFF",
-    fontWeight: "600",
   },
 
   // Stats
   statsRow: {
     flexDirection: "row",
     marginHorizontal: spacing.lg,
-    marginTop: -spacing.lg,
+    marginTop: spacing.md,
     borderRadius: radii.lg,
     borderWidth: 1,
     padding: spacing.lg,
@@ -494,8 +497,9 @@ const styles = StyleSheet.create({
   // Menu
   menuSection: {
     marginHorizontal: spacing.lg,
-    marginTop: spacing.xl,
+    marginTop: spacing.lg,
     borderRadius: radii.lg,
+    borderWidth: 1,
     overflow: "hidden",
   },
   menuItem: {
