@@ -56,6 +56,12 @@ export interface NearbyResult {
   center: { lng: number; lat: number };
 }
 
+export interface FollowResult {
+  message: string;
+  isFollowing: boolean;
+  followersCount: number;
+}
+
 export const userApi = api.injectEndpoints({
   endpoints: (builder) => ({
     nearbyMentors: builder.query<NearbyResult, NearbyParams>({
@@ -84,7 +90,57 @@ export const userApi = api.injectEndpoints({
     getPublicProfile: builder.query<{ user: User; listings: Skill[] }, string>({
       query: (username) => `/users/${username}`,
       transformResponse: (res: ApiSuccess<{ user: User; listings: Skill[] }>) => res.data,
-      providesTags: ["User"],
+      providesTags: (_result, _error, username) => [{ type: "User", id: username }, "User"],
+    }),
+    followUser: builder.mutation<FollowResult, { id: string; username: string }>({
+      query: ({ id }) => ({ url: `/users/${id}/follow`, method: "POST" }),
+      transformResponse: (res: ApiSuccess<FollowResult>) => res.data,
+      async onQueryStarted({ username }, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          userApi.util.updateQueryData("getPublicProfile", username, (draft) => {
+            if (!draft.user.isFollowing) {
+              draft.user.isFollowing = true;
+              draft.user.followersCount = (draft.user.followersCount ?? 0) + 1;
+            }
+          })
+        );
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            userApi.util.updateQueryData("getPublicProfile", username, (draft) => {
+              draft.user.isFollowing = data.isFollowing;
+              draft.user.followersCount = data.followersCount;
+            })
+          );
+        } catch {
+          patch.undo();
+        }
+      },
+    }),
+    unfollowUser: builder.mutation<FollowResult, { id: string; username: string }>({
+      query: ({ id }) => ({ url: `/users/${id}/follow`, method: "DELETE" }),
+      transformResponse: (res: ApiSuccess<FollowResult>) => res.data,
+      async onQueryStarted({ username }, { dispatch, queryFulfilled }) {
+        const patch = dispatch(
+          userApi.util.updateQueryData("getPublicProfile", username, (draft) => {
+            if (draft.user.isFollowing) {
+              draft.user.isFollowing = false;
+              draft.user.followersCount = Math.max(0, (draft.user.followersCount ?? 1) - 1);
+            }
+          })
+        );
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            userApi.util.updateQueryData("getPublicProfile", username, (draft) => {
+              draft.user.isFollowing = data.isFollowing;
+              draft.user.followersCount = data.followersCount;
+            })
+          );
+        } catch {
+          patch.undo();
+        }
+      },
     }),
   }),
 });
@@ -96,4 +152,6 @@ export const {
   useUpdateAvatarMutation,
   useGetPublicProfileQuery,
   useNearbyMentorsQuery,
+  useFollowUserMutation,
+  useUnfollowUserMutation,
 } = userApi;

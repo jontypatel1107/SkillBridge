@@ -30,6 +30,8 @@ export interface User {
   rating?: number;
   ratingCount?: number;
   isVerified?: boolean;
+  followersCount?: number;
+  isFollowing?: boolean;
   xp?: number;
   level?: number;
   streak?: {

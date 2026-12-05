@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import { View, Text, StyleSheet, Pressable, ViewStyle } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
 import { getShadow } from "@/theme/shadows";
@@ -9,11 +10,14 @@ import type { User } from "@/types";
 interface MentorCardProps {
   mentor: User;
   onPress: () => void;
-  style?: object;
+  online?: boolean;
+  subtitle?: string;
+  style?: ViewStyle;
 }
 
-export function MentorCard({ mentor, onPress, style }: MentorCardProps) {
+export function MentorCard({ mentor, onPress, online, subtitle, style }: MentorCardProps) {
   const { colors } = useTheme();
+  const primarySkill = subtitle ?? (mentor.skills && mentor.skills.length > 0 ? mentor.skills[0] : `@${mentor.username}`);
 
   return (
     <Pressable
@@ -24,31 +28,36 @@ export function MentorCard({ mentor, onPress, style }: MentorCardProps) {
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
-          opacity: pressed ? 0.95 : 1,
+          opacity: pressed ? 0.92 : 1,
         },
         style,
       ]}
     >
-      <Avatar uri={mentor.avatarUrl} name={mentor.name} size={48} online />
-      <Text style={[typography.bodyMedium, { color: colors.text, marginTop: spacing.sm }]} numberOfLines={1}>
-        {mentor.name}
+      <Avatar uri={mentor.avatarUrl} name={mentor.name} size={52} online={online} />
+
+      <View style={styles.nameRow}>
+        <Text style={[typography.bodyMedium, { color: colors.text, fontWeight: "600", flexShrink: 1 }]} numberOfLines={1}>
+          {mentor.name}
+        </Text>
+        {mentor.isVerified ? (
+          <Feather name="check-circle" size={13} color={colors.primary} />
+        ) : null}
+      </View>
+
+      <Text style={[typography.caption, { color: colors.textMuted, marginTop: 2 }]} numberOfLines={1}>
+        {primarySkill}
       </Text>
-      {mentor.skills && mentor.skills.length > 0 ? (
-        <Text style={[typography.caption, { color: colors.primary, marginTop: 2 }]} numberOfLines={1}>
-          {mentor.skills[0]}
-        </Text>
-      ) : (
-        <Text style={[typography.caption, { color: colors.textMuted, marginTop: 2 }]} numberOfLines={1}>
-          {`@${mentor.username}`}
-        </Text>
-      )}
-      <View style={styles.rating}>
+
+      <View style={[styles.ratingPill, { backgroundColor: colors.surfaceMuted }]}>
         {mentor.rating ? (
-          <Text style={[typography.small, { color: colors.warning }]}>
-            ⭐ {mentor.rating.toFixed(1)}
-          </Text>
+          <>
+            <Feather name="star" size={11} color={colors.warning} />
+            <Text style={[typography.small, { color: colors.text }]}>
+              {mentor.rating.toFixed(1)}
+            </Text>
+          </>
         ) : (
-          <Text style={[typography.small, { color: colors.textMuted }]}>New</Text>
+          <Text style={[typography.small, { color: colors.primary }]}>New mentor</Text>
         )}
       </View>
     </Pressable>
@@ -57,13 +66,27 @@ export function MentorCard({ mentor, onPress, style }: MentorCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    width: 130,
+    width: 148,
     borderRadius: radii.lg,
     borderWidth: 1,
-    padding: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm + 4,
     alignItems: "center",
   },
-  rating: {
-    marginTop: spacing.xs,
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: spacing.sm,
+    maxWidth: "100%",
+  },
+  ratingPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.full,
   },
 });
