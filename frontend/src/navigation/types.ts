@@ -1,4 +1,4 @@
-import type { User } from "@/types";
+import type { SkillCategory, User } from "@/types";
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -17,7 +17,7 @@ export type HomeStackParamList = {
 };
 
 export type ExploreStackParamList = {
-  Explore: undefined;
+  Explore: { category?: SkillCategory } | undefined;
   SkillDetail: { skillId: string };
   BookSession: { skillId: string };
   BookingSuccess: { bookingId: string };
@@ -33,7 +33,7 @@ export type BookingsStackParamList = {
 
 export type ChatStackParamList = {
   ChatList: undefined;
-  Conversation: { userId: string; userName: string };
+  Conversation: { userId: string; userName: string; userAvatar?: string };
   VideoCall: { userId: string; userName: string };
 };
 

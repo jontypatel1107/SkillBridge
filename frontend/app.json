@@ -6,11 +6,21 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "skillbridge",
-    "assetBundlePatterns": ["**/*"],
-    "ios": { "supportsTablet": false, "bundleIdentifier": "com.skillbridge.app" },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.skillbridge.app"
+    },
     "android": {
       "package": "com.skillbridge.app",
-      "adaptiveIcon": { "backgroundColor": "#4F46E5" }
+      "adaptiveIcon": {
+        "backgroundColor": "#4F46E5"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-secure-store",
@@ -21,6 +31,12 @@
           "photosPermission": "SkillBridge uses your photos to set your profile picture."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "742cd8e7-f8ed-4425-834c-d52d68f53a27"
+      }
+    },
+    "owner": "jontypatel_1107"
   }
 }

@@ -5,11 +5,6 @@ import {
   Inter_700Bold,
   useFonts as useInterFonts,
 } from "@expo-google-fonts/inter";
-import {
-  Fraunces_500Medium,
-  Fraunces_600SemiBold,
-  useFonts as useFrauncesFonts,
-} from "@expo-google-fonts/fraunces";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
@@ -20,18 +15,12 @@ export function useAppFonts() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
-  const [frauncesLoaded] = useFrauncesFonts({
-    Fraunces_500Medium,
-    Fraunces_600SemiBold,
-  });
-
-  const loaded = interLoaded && frauncesLoaded;
 
   useEffect(() => {
-    if (loaded) {
+    if (interLoaded) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [loaded]);
+  }, [interLoaded]);
 
-  return loaded;
+  return interLoaded;
 }

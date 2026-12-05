@@ -1,13 +1,12 @@
 import React, { useEffect } from "react";
-import { View, Text } from "react-native";
+import { View, Text, ActivityIndicator } from "react-native";
 import { NavigationContainer, useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";import { LinearGradient } from "expo-linear-gradient";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTheme } from "@/theme/ThemeProvider";
 import { typography, spacing, radii } from "@/theme/tokens";
-import { gradients } from "@/theme/gradients";
 import { AuthNavigator } from "./AuthNavigator";
 import { MainNavigator } from "./MainNavigator";
 import { MapPickerScreen } from "@/screens/map/MapPickerScreen";
@@ -23,53 +22,38 @@ function SplashScreen() {
   const { colors } = useTheme();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
-      <Animated.View entering={ZoomIn.duration(600)}>
-        <LinearGradient
-          colors={gradients.hero.colors as any}
-          start={gradients.hero.start}
-          end={gradients.hero.end}
-          style={{
-            width: 100,
-            height: 100,
-            borderRadius: radii.lg,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Feather name="zap" size={44} color="#FFFFFF" />
-        </LinearGradient>
+      <Animated.View
+        entering={FadeIn.duration(350)}
+        style={{
+          width: 72,
+          height: 72,
+          borderRadius: radii.lg,
+          backgroundColor: colors.primary,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Feather name="book-open" size={32} color="#FFFFFF" />
       </Animated.View>
 
-      <Animated.View entering={FadeIn.duration(400)}>
-        <Text
-          style={[
-            typography.h1,
-            { color: colors.text, marginTop: spacing.xl, letterSpacing: -1 },
-          ]}
-        >
-          SkillBridge
-        </Text>
-      </Animated.View>
+      <Text
+        style={[
+          typography.h1,
+          { color: colors.text, marginTop: spacing.lg, letterSpacing: -0.6 },
+        ]}
+      >
+        SkillBridge
+      </Text>
 
-      <Animated.View entering={FadeIn.duration(400)}>
-        <Text style={[typography.body, { color: colors.textMuted, marginTop: spacing.sm }]}>
-          Learn. Teach. Earn.
-        </Text>
-      </Animated.View>
+      <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: spacing.xs }]}>
+        Peer mentorship & skill exchange
+      </Text>
 
-      <Animated.View entering={FadeIn.duration(400)} style={{ marginTop: spacing.xl }}>
-        <Animated.View
-          style={{
-            width: 24,
-            height: 24,
-            borderWidth: 2.5,
-            borderColor: colors.border,
-            borderTopColor: colors.primary,
-            borderRadius: 12,
-          }}
-          entering={FadeIn.duration(200)}
-        />
-      </Animated.View>
+      <ActivityIndicator
+        size="small"
+        color={colors.primary}
+        style={{ marginTop: spacing.xl }}
+      />
     </View>
   );
 }
@@ -156,7 +140,7 @@ export function RootNavigator() {
     if (status !== "idle" && status !== "hydrating") return;
     const watchdog = setTimeout(() => {
       dispatch(setUnauthenticated());
-    }, 12000);
+    }, 35000);
     return () => clearTimeout(watchdog);
   }, [status, dispatch]);
 
