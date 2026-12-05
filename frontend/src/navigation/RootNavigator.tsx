@@ -15,8 +15,11 @@ import { useAppDispatch, useAppSelector } from "@/hooks/redux";
 import { setAuthenticated, setUnauthenticated, setHydrating } from "@/redux/slices/authSlice";
 import { tokenStorage } from "@/utils/tokenStorage";
 import { useMeQuery } from "@/redux/api/authApi";
-import { startAuthTimer, stopAuthTimer } from "@/redux/api/baseApi";
+import { useRegisterPushTokenMutation } from "@/redux/api/userApi";
+import { api, startAuthTimer, stopAuthTimer } from "@/redux/api/baseApi";
 import { ToastProvider } from "@/components/Toast";
+import * as Notifications from "expo-notifications";
+import { registerForPushNotificationsAsync } from "@/services/pushNotifications";
 
 function SplashScreen() {
   const { colors } = useTheme();
@@ -99,6 +102,7 @@ function RootStack() {
 export function RootNavigator() {
   const dispatch = useAppDispatch();
   const status = useAppSelector((s) => s.auth.status);
+  const [registerPushToken] = useRegisterPushTokenMutation();
 
   const [hasToken, setHasToken] = React.useState<boolean | null>(null);
 
@@ -135,6 +139,30 @@ export function RootNavigator() {
   useEffect(() => {
     return () => stopAuthTimer();
   }, []);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    let active = true;
+
+    registerForPushNotificationsAsync().then((token) => {
+      if (active && token) {
+        registerPushToken(token).catch(() => {});
+      }
+    });
+
+    const receiveSub = Notifications.addNotificationReceivedListener(() => {
+      dispatch(api.util.invalidateTags(["Notification", "Booking", "Chat"]));
+    });
+    const responseSub = Notifications.addNotificationResponseReceivedListener(() => {
+      dispatch(api.util.invalidateTags(["Notification", "Booking", "Chat"]));
+    });
+
+    return () => {
+      active = false;
+      receiveSub.remove();
+      responseSub.remove();
+    };
+  }, [status, registerPushToken, dispatch]);
 
   useEffect(() => {
     if (status !== "idle" && status !== "hydrating") return;
