@@ -94,5 +94,6 @@ export interface Booking {
   durationMinutes: number;
   status: BookingStatus;
   meetingUrl?: string;
+  cancelReason?: string;
   location?: GeoPoint;
 }

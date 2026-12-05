@@ -17,6 +17,13 @@ export interface LearningPlan {
   createdAt: string;
 }
 
+export interface ChatSummary {
+  keyConcepts: string[];
+  notes: string;
+  homework: string[];
+  nextSessionGoals: string[];
+}
+
 export const aiApi = api.injectEndpoints({
   endpoints: (builder) => ({
     generateRoadmap: builder.mutation<LearningPlan, { goal: string; durationDays?: number }>({
@@ -29,6 +36,11 @@ export const aiApi = api.injectEndpoints({
       query: () => "/ai/roadmap/mine",
       providesTags: ["Roadmap"],
       transformResponse: (res: ApiSuccess<{ plans: LearningPlan[] }>) => res.data.plans,
+    }),
+    summarizeChat: builder.mutation<ChatSummary, { bookingId: string }>({
+      query: (body) => ({ url: "/ai/chat-summary", method: "POST", body }),
+      extraOptions: { timeout: 45000, maxRetries: 0 },
+      transformResponse: (res: ApiSuccess<{ summary: ChatSummary }>) => res.data.summary,
     }),
     recommendedMentors: builder.query<User[], void>({
       query: () => "/ai/recommend-mentors",
@@ -44,6 +56,7 @@ export const aiApi = api.injectEndpoints({
 export const {
   useGenerateRoadmapMutation,
   useMyRoadmapsQuery,
+  useSummarizeChatMutation,
   useRecommendedMentorsQuery,
   useSuggestedSkillsQuery,
 } = aiApi;
