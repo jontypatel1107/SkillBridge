@@ -9,12 +9,15 @@ import {
   KeyboardAvoidingView,
   Keyboard,
   Platform,
+  Image,
+  Alert,
+  Modal,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Avatar } from "@/components/Avatar";
 import { ScreenBackground } from "@/components/ScreenBackground";
 import { chatApi, useConversationHistoryQuery, ChatMessage } from "@/redux/api/chatApi";
@@ -56,7 +59,6 @@ function withDateSeparators(messages: ChatMessage[]): (ChatMessage | { type: "da
 
 export function ConversationScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
-  const tabBarHeight = useBottomTabBarHeight();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const { userId, userName, userAvatar } = route.params;
@@ -71,6 +73,8 @@ export function ConversationScreen({ route, navigation }: Props) {
   });
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const listRef = useRef<FlatList<any>>(null);
 
@@ -196,12 +200,57 @@ export function ConversationScreen({ route, navigation }: Props) {
 
   const send = useCallback(async () => {
     const text = draft.trim();
-    if (!text) return;
+    const imageUrl = pendingImage ?? undefined;
+    if (!text && !imageUrl) return;
+
     setDraft("");
+    setPendingImage(null);
+
     const socket = await connectSocket();
-    socket.emit("message:send", { recipientId: userId, text });
+    socket.emit("message:send", {
+      recipientId: userId,
+      ...(text ? { text } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+    });
     socket.emit("typing:stop", { recipientId: userId });
-  }, [draft, userId]);
+  }, [draft, pendingImage, userId]);
+
+  const pickImage = useCallback(async (fromCamera: boolean) => {
+    try {
+      const perm = fromCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!perm.granted) {
+        Alert.alert(
+          "Permission needed",
+          fromCamera
+            ? "Allow camera access to take a photo."
+            : "Allow photo access to share an image."
+        );
+        return;
+      }
+
+      const result = fromCamera
+        ? await ImagePicker.launchCameraAsync({ quality: 0.45, base64: true })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            quality: 0.45,
+            base64: true,
+          });
+
+      if (result.canceled || !result.assets[0]?.base64) return;
+      const mime = result.assets[0].mimeType ?? "image/jpeg";
+      const dataUrl = `data:${mime};base64,${result.assets[0].base64}`;
+      if (dataUrl.length > 1_450_000) {
+        Alert.alert("Image too large", "Please choose a smaller image.");
+        return;
+      }
+      setPendingImage(dataUrl);
+    } catch {
+      Alert.alert("Could not attach image", "Please try again.");
+    }
+  }, []);
 
   const onChangeDraft = async (text: string) => {
     setDraft(text);
@@ -239,7 +288,7 @@ export function ConversationScreen({ route, navigation }: Props) {
       <View style={[styles.msgRow, isMine ? styles.myRow : styles.theirRow]}>
         {!isMine ? (
           <View style={[styles.groupAvatar, { opacity: showAvatar ? 1 : 0 }]}>
-            {showAvatar ? <Avatar uri={undefined} name={userName} size={32} /> : null}
+            {showAvatar ? <Avatar uri={userAvatar} name={userName} size={32} /> : null}
           </View>
         ) : null}
         <View>
@@ -260,12 +309,27 @@ export function ConversationScreen({ route, navigation }: Props) {
                   },
             ]}
           >
-            <Text style={[typography.body, { color: isMine ? "#FFFFFF" : colors.text, lineHeight: 21 }]}>
-              {item.text}
-            </Text>
+            {item.imageUrl ? (
+              <Pressable onPress={() => setPreviewImage(item.imageUrl)}>
+                <Image
+                  source={{ uri: item.imageUrl }}
+                  style={[styles.msgImage, item.text ? { marginBottom: spacing.xs + 2 } : null]}
+                  resizeMode="cover"
+                />
+              </Pressable>
+            ) : null}
+            {item.text ? (
+              <Text style={[typography.body, { color: isMine ? "#FFFFFF" : colors.text, lineHeight: 21 }]}>
+                {item.text}
+              </Text>
+            ) : null}
             <View style={styles.bubbleMeta}>
               {isMine ? (
-                <Feather name="check" size={13} color="rgba(255,255,255,0.8)" />
+                <Feather
+                  name="check"
+                  size={13}
+                  color={item.readAt ? "#93C5FD" : "rgba(255,255,255,0.8)"}
+                />
               ) : null}
               <Text style={[typography.tiny, { color: isMine ? "rgba(255,255,255,0.8)" : colors.textMuted }]}>
                 {formatBubbleTime(item.createdAt)}
@@ -321,23 +385,43 @@ export function ConversationScreen({ route, navigation }: Props) {
             backgroundColor: colors.surface,
             borderTopColor: colors.border,
             paddingBottom: keyboardOpen
-              ? (Platform.OS === "ios" ? 0 : keyboardHeight) + spacing.md
-              : spacing.sm + tabBarHeight,
+              ? (Platform.OS === "ios" ? 0 : keyboardHeight) + spacing.sm
+              : spacing.sm,
           },
         ]}
       >
+        {pendingImage ? (
+          <View style={styles.pendingBar}>
+            <Image source={{ uri: pendingImage }} style={styles.pendingThumb} resizeMode="cover" />
+            <Pressable
+              onPress={() => setPendingImage(null)}
+              style={[styles.removePendingBtn, { backgroundColor: colors.text }]}
+              accessibilityLabel="Remove attached image"
+            >
+              <Feather name="x" size={12} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ) : null}
+
         <View style={[styles.inputRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Feather name="plus" size={22} color={colors.textMuted} />
+          <Pressable
+            onPress={() => pickImage(false)}
+            style={styles.iconBtn}
+            hitSlop={8}
+            accessibilityLabel="Attach photo from gallery"
+          >
+            <Feather name="image" size={20} color={colors.textMuted} />
+          </Pressable>
           <TextInput
             value={draft}
             onChangeText={onChangeDraft}
-            placeholder="Message"
+            placeholder={pendingImage ? "Add a caption..." : "Message"}
             placeholderTextColor={colors.textMuted}
             style={[styles.input, { color: colors.text }]}
             multiline
           />
           <View style={styles.inputActions}>
-            {draft.trim() ? (
+            {draft.trim() || pendingImage ? (
               <Pressable
                 onPress={send}
                 style={({ pressed }) => [
@@ -348,20 +432,41 @@ export function ConversationScreen({ route, navigation }: Props) {
                 <Feather name="arrow-up" size={20} color="#FFFFFF" />
               </Pressable>
             ) : (
-              <>
-                <Pressable style={styles.iconBtn} hitSlop={8}>
-                  <Feather name="camera" size={22} color={colors.textMuted} />
-                </Pressable>
-                <Pressable style={styles.iconBtn} hitSlop={8}>
-                  <Feather name="mic" size={22} color={colors.textMuted} />
-                </Pressable>
-              </>
+              <Pressable
+                onPress={() => pickImage(true)}
+                style={styles.iconBtn}
+                hitSlop={8}
+                accessibilityLabel="Take photo with camera"
+              >
+                <Feather name="camera" size={20} color={colors.textMuted} />
+              </Pressable>
             )}
           </View>
         </View>
       </View>
       </KeyboardAvoidingView>
       </Animated.View>
+
+      {/* Fullscreen Image Preview */}
+      <Modal
+        visible={!!previewImage}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewImage(null)}
+      >
+        <View style={styles.previewBackdrop}>
+          <Pressable
+            onPress={() => setPreviewImage(null)}
+            style={styles.previewClose}
+            accessibilityLabel="Close image preview"
+          >
+            <Feather name="x" size={24} color="#FFFFFF" />
+          </Pressable>
+          {previewImage ? (
+            <Image source={{ uri: previewImage }} style={styles.previewFull} resizeMode="contain" />
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -507,5 +612,52 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: "center",
     justifyContent: "center",
+  },
+  msgImage: {
+    width: 210,
+    height: 160,
+    borderRadius: radii.sm,
+  },
+  pendingBar: {
+    alignSelf: "flex-start",
+    marginBottom: spacing.xs + 2,
+    marginLeft: spacing.xs,
+  },
+  pendingThumb: {
+    width: 68,
+    height: 68,
+    borderRadius: radii.md,
+  },
+  removePendingBtn: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  previewClose: {
+    position: "absolute",
+    top: 48,
+    right: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewFull: {
+    width: "92%",
+    height: "75%",
   },
 });
