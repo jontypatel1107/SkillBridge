@@ -30,6 +30,12 @@
         {
           "photosPermission": "SkillBridge uses your photos to set your profile picture."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2563EB"
+        }
       ]
     ],
     "extra": {
