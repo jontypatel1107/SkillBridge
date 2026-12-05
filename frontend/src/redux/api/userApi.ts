@@ -142,6 +142,14 @@ export const userApi = api.injectEndpoints({
         }
       },
     }),
+    registerPushToken: builder.mutation<{ registered: boolean }, string>({
+      query: (token) => ({ url: "/users/me/push-token", method: "POST", body: { token } }),
+      transformResponse: (res: ApiSuccess<{ registered: boolean }>) => res.data,
+    }),
+    unregisterPushToken: builder.mutation<{ unregistered: boolean }, string>({
+      query: (token) => ({ url: "/users/me/push-token", method: "DELETE", body: { token } }),
+      transformResponse: (res: ApiSuccess<{ unregistered: boolean }>) => res.data,
+    }),
   }),
 });
 
@@ -154,4 +162,6 @@ export const {
   useNearbyMentorsQuery,
   useFollowUserMutation,
   useUnfollowUserMutation,
+  useRegisterPushTokenMutation,
+  useUnregisterPushTokenMutation,
 } = userApi;

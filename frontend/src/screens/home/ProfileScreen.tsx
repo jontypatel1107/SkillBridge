@@ -27,10 +27,15 @@ import { ScreenBackground } from "@/components/ScreenBackground";
 import { useAppDispatch, useAppSelector } from "@/hooks/redux";
 import { setUnauthenticated, updateUser } from "@/redux/slices/authSlice";
 import { useLogoutMutation } from "@/redux/api/authApi";
-import { useGetMyGamificationQuery, useUpdateAvatarMutation } from "@/redux/api/userApi";
+import {
+  useGetMyGamificationQuery,
+  useUpdateAvatarMutation,
+  useUnregisterPushTokenMutation,
+} from "@/redux/api/userApi";
 import { useMyNotificationsQuery } from "@/redux/api/notificationsApi";
 import { tokenStorage } from "@/utils/tokenStorage";
 import { disconnectSocket } from "@/services/socket";
+import { getCachedPushToken, clearCachedPushToken } from "@/services/pushNotifications";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { ProfileStackParamList } from "@/navigation/types";
 
@@ -42,6 +47,7 @@ export function ProfileScreen({ navigation }: Props) {
   const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
   const [logout, { isLoading }] = useLogoutMutation();
+  const [unregisterPushToken] = useUnregisterPushTokenMutation();
   const { data: gamification } = useGetMyGamificationQuery();
   const { data: notifData } = useMyNotificationsQuery(undefined, { pollingInterval: 30000 });
   const [updateAvatar, { isLoading: avatarUploading }] = useUpdateAvatarMutation();
@@ -60,6 +66,13 @@ export function ProfileScreen({ navigation }: Props) {
         text: "Log out",
         style: "destructive",
         onPress: async () => {
+          const pushToken = getCachedPushToken();
+          if (pushToken) {
+            try {
+              await unregisterPushToken(pushToken).unwrap();
+            } catch {}
+            clearCachedPushToken();
+          }
           try {
             await logout().unwrap();
           } catch {}
