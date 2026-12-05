@@ -34,8 +34,8 @@ export const avatarUploadSchema = z.object({
     .refine((v) => /^data:image\/(jpeg|png|webp|gif|heic);base64,/.test(v), {
       message: "Must be a valid base64 data URL for an image",
     })
-    .refine((v) => v.length <= 4_000_000, {
-      message: "Image data is too large",
+    .refine((v) => v.length <= 1_500_000, {
+      message: "Image data is too large (max ~1MB)",
     }),
 });
 

@@ -22,22 +22,34 @@ export function toPublicLocation(
  * Serialize a user doc (or lean result) for public viewing — strips sensitive
  * fields and maps the location to a coarse city/area label with no coordinates.
  */
-export function toPublicUser(user: {
-  _id?: Types.ObjectId;
-  id?: string;
-  name: string;
-  username: string;
-  avatarUrl?: string;
-  bio?: string;
-  rating?: number;
-  ratingCount?: number;
-  role?: string;
-  level?: number;
-  xp?: number;
-  skills?: string[];
-  location?: { city?: string } | null;
-  distanceKm?: number;
-}) {
+export function toPublicUser(
+  user: {
+    _id?: Types.ObjectId;
+    id?: string;
+    name: string;
+    username: string;
+    avatarUrl?: string;
+    bio?: string;
+    rating?: number;
+    ratingCount?: number;
+    role?: string;
+    isVerified?: boolean;
+    level?: number;
+    xp?: number;
+    skills?: string[];
+    followers?: (Types.ObjectId | string)[];
+    followersCount?: number;
+    location?: { city?: string } | null;
+    distanceKm?: number;
+  },
+  viewerId?: string
+) {
+  const followersCount = user.followers ? user.followers.length : user.followersCount ?? 0;
+  const isFollowing =
+    viewerId && user.followers
+      ? user.followers.some((f) => f.toString() === viewerId)
+      : undefined;
+
   return {
     id: user.id ?? (user._id ? user._id.toString() : undefined),
     name: user.name,
@@ -47,9 +59,12 @@ export function toPublicUser(user: {
     rating: user.rating,
     ratingCount: user.ratingCount,
     role: user.role,
+    isVerified: user.isVerified,
     level: user.level,
     xp: user.xp,
     skills: user.skills ?? [],
+    followersCount,
+    ...(isFollowing !== undefined ? { isFollowing } : {}),
     location: toPublicLocation(user.location),
     ...(user.distanceKm !== undefined ? { distanceKm: user.distanceKm } : {}),
   };

@@ -1,7 +1,5 @@
 import { Response } from "express";
 import { Types } from "mongoose";
-import { promises as fs } from "fs";
-import path from "path";
 import { User } from "../models/User";
 import { Skill } from "../models/Skill";
 import { ApiError, ok } from "../utils/apiResponse";
@@ -57,7 +55,7 @@ export async function getPublicProfile(req: AuthedRequest, res: Response) {
       ? await Skill.find({ mentor: user._id, isActive: true }).sort({ createdAt: -1 })
       : [];
 
-  return ok(res, { user: toPublicUser(user), listings });
+  return ok(res, { user: toPublicUser(user, req.user?.id), listings });
 }
 
 export async function followUser(req: AuthedRequest, res: Response) {
@@ -75,15 +73,23 @@ export async function followUser(req: AuthedRequest, res: Response) {
 
   const alreadyFollowing = target.followers.some((f) => f.toString() === req.user!.id);
   if (alreadyFollowing) {
-    return ok(res, { message: "Already following" });
+    return ok(res, {
+      message: "Already following",
+      isFollowing: true,
+      followersCount: target.followers.length,
+    });
   }
 
-  target.followers.push(new Types.ObjectId(req.user!.id));
-  await target.save();
-
-  await User.findByIdAndUpdate(req.user!.id, {
-    $addToSet: { following: target._id },
-  });
+  const [updatedTarget] = await Promise.all([
+    User.findByIdAndUpdate(
+      target._id,
+      { $addToSet: { followers: new Types.ObjectId(req.user!.id) } },
+      { new: true }
+    ),
+    User.findByIdAndUpdate(req.user!.id, {
+      $addToSet: { following: target._id },
+    }),
+  ]);
 
   await notify({
     recipient: target._id,
@@ -95,7 +101,11 @@ export async function followUser(req: AuthedRequest, res: Response) {
 
   await onFollowerGained(target._id);
 
-  return ok(res, { message: "Followed" });
+  return ok(res, {
+    message: "Followed",
+    isFollowing: true,
+    followersCount: updatedTarget?.followers.length ?? target.followers.length + 1,
+  });
 }
 
 export async function unfollowUser(req: AuthedRequest, res: Response) {
@@ -103,14 +113,22 @@ export async function unfollowUser(req: AuthedRequest, res: Response) {
     throw new ApiError(400, "Invalid user id");
   }
 
-  await User.findByIdAndUpdate(req.params.id, {
-    $pull: { followers: req.user!.id },
-  });
-  await User.findByIdAndUpdate(req.user!.id, {
-    $pull: { following: req.params.id },
-  });
+  const [updatedTarget] = await Promise.all([
+    User.findByIdAndUpdate(
+      req.params.id,
+      { $pull: { followers: req.user!.id } },
+      { new: true }
+    ),
+    User.findByIdAndUpdate(req.user!.id, {
+      $pull: { following: req.params.id },
+    }),
+  ]);
 
-  return ok(res, { message: "Unfollowed" });
+  return ok(res, {
+    message: "Unfollowed",
+    isFollowing: false,
+    followersCount: updatedTarget?.followers.length ?? 0,
+  });
 }
 
 export async function nearbyMentors(req: AuthedRequest, res: Response) {
@@ -190,20 +208,13 @@ export async function leaderboard(req: AuthedRequest, res: Response) {
 export async function uploadAvatar(req: AuthedRequest, res: Response) {
   const { dataUrl } = req.body as AvatarUploadInput;
 
-  const match = /^data:image\/(jpeg|png|webp|gif|heic);base64,(.+)$/.exec(dataUrl)!;
-  const ext = match[1] === "jpeg" ? "jpg" : match[1];
-  const buffer = Buffer.from(match[2], "base64");
-
-  const dir = path.join(process.cwd(), "public", "avatars");
-  await fs.mkdir(dir, { recursive: true });
-
-  const filename = `${req.user!.id}-${Date.now()}.${ext}`;
-  await fs.writeFile(path.join(dir, filename), buffer);
-
-  const host = req.get("host") ?? "localhost:5000";
-  const avatarUrl = `${req.protocol}://${host}/avatars/${filename}`;
-
-  const user = await User.findByIdAndUpdate(req.user!.id, { avatarUrl }, { new: true, runValidators: true });
+  // Store the validated compressed image data URI directly in MongoDB so avatars
+  // survive stateless container restarts / redeploys on hosts like Render.
+  const user = await User.findByIdAndUpdate(
+    req.user!.id,
+    { avatarUrl: dataUrl },
+    { new: true, runValidators: true }
+  );
   if (!user) {
     throw new ApiError(404, "User not found");
   }
