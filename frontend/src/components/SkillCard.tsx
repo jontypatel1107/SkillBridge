@@ -1,23 +1,27 @@
 import React, { useCallback } from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { View, Text, StyleSheet, Pressable, ViewStyle } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useTheme } from "@/theme/ThemeProvider";
 import { radii, spacing, typography } from "@/theme/tokens";
 import { getShadow } from "@/theme/shadows";
 import { categoryGradients } from "@/theme/gradients";
+import { Avatar } from "@/components/Avatar";
 import { hapticLight } from "@/utils/haptics";
-import type { SkillCategory } from "@/types";
+import type { Skill, SkillCategory, User } from "@/types";
 
 interface SkillCardProps {
-  title: string;
-  category: SkillCategory;
-  price: number;
+  skill?: Skill;
+  title?: string;
+  category?: SkillCategory;
+  price?: number;
+  description?: string;
   mentorName?: string;
+  mentor?: User | null;
   onPress?: () => void;
+  style?: ViewStyle;
 }
 
-const CATEGORY_ICONS: Record<string, string> = {
+export const CATEGORY_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
   development: "code",
   ai: "cpu",
   design: "pen-tool",
@@ -29,9 +33,31 @@ const CATEGORY_ICONS: Record<string, string> = {
   languages: "globe",
 };
 
-export const SkillCard = React.memo(function SkillCard({ title, category, price, mentorName, onPress }: SkillCardProps) {
+export const SkillCard = React.memo(function SkillCard({
+  skill,
+  title: titleProp,
+  category: categoryProp,
+  price: priceProp,
+  description: descriptionProp,
+  mentorName: mentorNameProp,
+  mentor: mentorProp,
+  onPress,
+  style,
+}: SkillCardProps) {
   const { colors } = useTheme();
-  const grad = categoryGradients[category] ?? categoryGradients.development;
+
+  const resolvedTitle = skill?.title ?? titleProp ?? "";
+  const resolvedCategory = skill?.category ?? categoryProp ?? "development";
+  const resolvedPrice = skill?.hourlyPrice ?? priceProp ?? 0;
+  const resolvedDescription = skill?.description ?? descriptionProp;
+  const resolvedMentor =
+    mentorProp ??
+    (skill && typeof skill.mentor === "object" ? (skill.mentor as User) : null);
+  const resolvedMentorName = resolvedMentor?.name ?? mentorNameProp;
+
+  const accentColor =
+    categoryGradients[resolvedCategory]?.colors[0] ?? colors.primary;
+  const iconName = CATEGORY_ICONS[resolvedCategory] ?? "layers";
 
   const handlePress = useCallback(() => {
     hapticLight();
@@ -41,76 +67,130 @@ export const SkillCard = React.memo(function SkillCard({ title, category, price,
   return (
     <Pressable
       onPress={handlePress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
+      style={({ pressed }) => [
+        styles.card,
+        getShadow(colors, "sm"),
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          opacity: pressed ? 0.94 : 1,
+        },
+        style,
+      ]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${category}, $${price} per hour${mentorName ? `, by ${mentorName}` : ""}`}
+      accessibilityLabel={`${resolvedTitle}, ${resolvedCategory}, $${resolvedPrice} per hour${
+        resolvedMentorName ? `, by ${resolvedMentorName}` : ""
+      }`}
     >
-      <View style={[styles.card, getShadow(colors, "card"), { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <LinearGradient
-          colors={grad.colors as any}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.gradientHeader}
-        >
-          <Feather
-            name={(CATEGORY_ICONS[category] ?? "zap") as any}
-            size={44}
-            color="rgba(255,255,255,0.18)"
-            style={styles.watermark}
-          />
-          <View style={styles.headerRow}>
-            <Text style={styles.categoryLabel}>{category}</Text>
-            <Text style={styles.price}>${price}/hr</Text>
-          </View>
-        </LinearGradient>
-        <View style={styles.body}>
-          <Text style={[typography.bodyMedium, { color: colors.text }]} numberOfLines={2}>
-            {title}
+      <View style={styles.topRow}>
+        <View style={[styles.categoryBadge, { backgroundColor: accentColor + "14" }]}>
+          <Feather name={iconName} size={12} color={accentColor} />
+          <Text style={[typography.small, { color: accentColor, textTransform: "capitalize" }]}>
+            {resolvedCategory}
           </Text>
-          {mentorName ? (
-            <Text style={[typography.caption, { color: colors.textMuted, marginTop: spacing.xs }]}>
-              by {mentorName}
-            </Text>
-          ) : null}
+        </View>
+
+        <View style={[styles.priceTag, { backgroundColor: colors.primaryMuted }]}>
+          <Text style={[typography.caption, { color: colors.primary, fontWeight: "700" }]}>
+            ${resolvedPrice}
+          </Text>
+          <Text style={[typography.tiny, { color: colors.primary }]}>/hr</Text>
         </View>
       </View>
+
+      <Text style={[typography.h4, { color: colors.text, marginTop: spacing.sm }]} numberOfLines={2}>
+        {resolvedTitle}
+      </Text>
+
+      {resolvedDescription ? (
+        <Text
+          style={[typography.bodySmall, { color: colors.textMuted, marginTop: 4 }]}
+          numberOfLines={2}
+        >
+          {resolvedDescription}
+        </Text>
+      ) : null}
+
+      {resolvedMentor || resolvedMentorName ? (
+        <View style={[styles.footer, { borderTopColor: colors.border }]}>
+          <View style={styles.mentorInfo}>
+            <Avatar
+              uri={resolvedMentor?.avatarUrl}
+              name={resolvedMentorName ?? "M"}
+              size={28}
+            />
+            <Text style={[typography.caption, { color: colors.text, fontWeight: "500" }]} numberOfLines={1}>
+              {resolvedMentorName}
+            </Text>
+            {resolvedMentor?.isVerified ? (
+              <Feather name="check-circle" size={12} color={colors.primary} />
+            ) : null}
+          </View>
+
+          {resolvedMentor?.rating ? (
+            <View style={styles.ratingRow}>
+              <Feather name="star" size={12} color={colors.warning} />
+              <Text style={[typography.caption, { color: colors.text, fontWeight: "600" }]}>
+                {resolvedMentor.rating.toFixed(1)}
+              </Text>
+              {resolvedMentor.ratingCount ? (
+                <Text style={[typography.tiny, { color: colors.textMuted }]}>
+                  ({resolvedMentor.ratingCount})
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   card: {
-    width: 200,
     borderRadius: radii.lg,
-    overflow: "hidden",
     borderWidth: 1,
+    padding: spacing.md,
   },
-  gradientHeader: {
-    height: 72,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    justifyContent: "flex-end",
-    overflow: "hidden",
-  },
-  watermark: {
-    position: "absolute",
-    right: spacing.md,
-    alignSelf: "center",
-  },
-  headerRow: {
+  topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-end",
+    alignItems: "center",
+    gap: spacing.sm,
   },
-  categoryLabel: {
-    ...typography.tiny,
-    color: "rgba(255,255,255,0.9)",
+  categoryBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.full,
   },
-  price: {
-    ...typography.small,
-    color: "#FFFFFF",
+  priceTag: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.full,
   },
-  body: {
-    padding: spacing.md,
+  footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: spacing.md,
+    paddingTop: spacing.sm + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  mentorInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    flex: 1,
+    marginRight: spacing.sm,
+  },
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
 });
