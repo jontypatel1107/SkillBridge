@@ -133,6 +133,16 @@ export function ProfileScreen({ navigation }: Props) {
           },
         ]
       : []),
+    ...(user?.role === "admin"
+      ? [
+          {
+            icon: "sliders",
+            label: "Admin Panel",
+            subtitle: "Analytics, verification & moderation",
+            onPress: () => navigation.navigate("AdminPanel"),
+          },
+        ]
+      : []),
     {
       icon: "bookmark",
       label: "Saved Skills",
@@ -228,7 +238,7 @@ export function ProfileScreen({ navigation }: Props) {
               color={colors.primary}
             />
             <Text style={[typography.small, { color: colors.primary }]}>
-              {user?.role === "mentor" ? "Mentor" : "Learner"}
+              {user?.role === "admin" ? "Admin" : user?.role === "mentor" ? "Mentor" : "Learner"}
             </Text>
           </View>
         </View>
