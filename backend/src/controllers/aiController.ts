@@ -102,9 +102,21 @@ export async function chatSummary(req: AuthedRequest, res: Response) {
     throw new ApiError(400, "Session must be completed before generating a summary");
   }
 
-  const messages = await Message.find({ booking: booking._id }).sort({ createdAt: 1 });
+  let messages = await Message.find({ booking: booking._id }).sort({ createdAt: 1 });
   if (messages.length === 0) {
-    throw new ApiError(400, "No chat messages found for this booking to summarize");
+    messages = await Message.find({
+      $or: [
+        { sender: booking.learner, recipient: booking.mentor },
+        { sender: booking.mentor, recipient: booking.learner },
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(60)
+      .then((docs) => docs.reverse());
+  }
+
+  if (messages.length === 0) {
+    throw new ApiError(400, "No chat messages found between participants to summarize");
   }
 
   const transcript = messages
@@ -124,12 +136,25 @@ Summarize it as JSON with exactly this shape:
   "nextSessionGoals": ["goal 1", "goal 2"]
 }`;
 
-  let summary;
+  let rawSummary: any;
   try {
-    summary = await generateJsonWithGemini(prompt);
+    rawSummary = await generateJsonWithGemini<any>(prompt);
   } catch (err) {
     throw new ApiError(502, `Failed to generate summary: ${(err as Error).message}`);
   }
+
+  const summary = {
+    keyConcepts: Array.isArray(rawSummary?.keyConcepts)
+      ? rawSummary.keyConcepts.map(String).filter(Boolean)
+      : [],
+    notes: rawSummary?.notes ? String(rawSummary.notes).trim() : "",
+    homework: Array.isArray(rawSummary?.homework)
+      ? rawSummary.homework.map(String).filter(Boolean)
+      : [],
+    nextSessionGoals: Array.isArray(rawSummary?.nextSessionGoals)
+      ? rawSummary.nextSessionGoals.map(String).filter(Boolean)
+      : [],
+  };
 
   return ok(res, { summary });
 }
