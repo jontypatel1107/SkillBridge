@@ -38,10 +38,13 @@ const TIME_SLOTS = [
   "17:00", "18:00", "19:00", "20:00",
 ];
 
+const DURATION_OPTIONS = [30, 60, 90];
+
 export function BookSessionScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const { skillId } = route.params;
   const [mode, setMode] = useState<"online" | "offline">("online");
+  const [durationMinutes, setDurationMinutes] = useState(60);
   const [date, setDate] = useState<Date>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
@@ -53,6 +56,13 @@ export function BookSessionScreen({ route, navigation }: Props) {
   const [createBooking, { isLoading, error }] = useCreateBookingMutation();
 
   const selectedTimeStr = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+
+  const isSlotPast = (slot: string) => {
+    const [h, m] = slot.split(":").map(Number);
+    const candidate = new Date(date);
+    candidate.setHours(h, m, 0, 0);
+    return candidate.getTime() <= Date.now();
+  };
 
   const openMapPicker = () => {
     const pick = makeLocationPicker(navigation.navigate as any);
@@ -68,7 +78,7 @@ export function BookSessionScreen({ route, navigation }: Props) {
         skillId,
         mode,
         scheduledAt: date.toISOString(),
-        durationMinutes: 60,
+        durationMinutes,
         location: location
           ? { lng: location.longitude, lat: location.latitude, label: location.label }
           : undefined,
@@ -202,15 +212,49 @@ export function BookSessionScreen({ route, navigation }: Props) {
         <View style={styles.timeGrid}>
           {TIME_SLOTS.map((slot) => {
             const isActive = selectedTimeStr === slot;
+            const disabled = isSlotPast(slot);
             return (
               <Pressable
                 key={slot}
+                disabled={disabled}
                 onPress={() => {
                   const [h, m] = slot.split(":").map(Number);
                   const newDate = new Date(date);
                   newDate.setHours(h, m, 0, 0);
                   setDate(newDate);
                 }}
+                style={[
+                  styles.timeSlot,
+                  {
+                    backgroundColor: isActive ? colors.primary : colors.surface,
+                    borderColor: isActive ? colors.primary : colors.border,
+                    opacity: disabled ? 0.4 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    typography.bodyMedium,
+                    { color: isActive ? "#FFFFFF" : colors.text },
+                  ]}
+                >
+                  {slot}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={[typography.caption, { color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm }]}>
+          Duration
+        </Text>
+        <View style={styles.timeGrid}>
+          {DURATION_OPTIONS.map((mins) => {
+            const isActive = durationMinutes === mins;
+            return (
+              <Pressable
+                key={mins}
+                onPress={() => setDurationMinutes(mins)}
                 style={[
                   styles.timeSlot,
                   {
@@ -225,7 +269,7 @@ export function BookSessionScreen({ route, navigation }: Props) {
                     { color: isActive ? "#FFFFFF" : colors.text },
                   ]}
                 >
-                  {slot}
+                  {mins} min
                 </Text>
               </Pressable>
             );
@@ -255,7 +299,7 @@ export function BookSessionScreen({ route, navigation }: Props) {
             <View style={{ flex: 1, marginLeft: spacing.md }}>
               <Text style={[typography.bodyMedium, { color: colors.text }]}>
                 {location
-                  ? `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
+                  ? location.label ?? `${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}`
                   : "Tap to choose meeting point"}
               </Text>
               <Text style={[typography.caption, { color: colors.textMuted, marginTop: 2 }]}>
@@ -293,14 +337,14 @@ export function BookSessionScreen({ route, navigation }: Props) {
         <SummaryRow icon="video" label="Mode" value={mode} colors={colors} />
         <SummaryRow icon="calendar" label="Date" value={date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} colors={colors} />
         <SummaryRow icon="clock" label="Time" value={selectedTimeStr} colors={colors} />
-        <SummaryRow icon="timer" label="Duration" value="60 minutes" colors={colors} />
+        <SummaryRow icon="timer" label="Duration" value={`${durationMinutes} minutes`} colors={colors} />
       </View>
 
       <Button
         label="Confirm Booking"
         onPress={onSubmit}
         loading={isLoading}
-        disabled={mode === "offline" && !location}
+        disabled={(mode === "offline" && !location) || date.getTime() <= Date.now()}
         style={{ marginTop: spacing.lg }}
       />
       {mode === "offline" && !location ? (

@@ -8,15 +8,15 @@ import {
   ScrollView,
   Pressable,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
-import { gradients } from "@/theme/gradients";
+import { getShadow } from "@/theme/shadows";
 import { TextField } from "@/components/TextField";
 import { Button } from "@/components/Button";
 import { ScreenBackground } from "@/components/ScreenBackground";
@@ -37,6 +37,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
 
 export function LoginScreen({ navigation }: Props) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
   const [login, { isLoading, error }] = useLoginMutation();
 
@@ -60,54 +61,59 @@ export function LoginScreen({ navigation }: Props) {
     ? "data" in error
       ? (error.data as { message?: string })?.message
       : "status" in error && error.status === "FETCH_ERROR"
-        ? "Can't reach the server. Make sure the backend is running and you're on the same Wi-Fi, then try again."
+        ? "Can't reach the server. Make sure you're connected to the internet and try again."
         : "Something went wrong. Please try again."
     : undefined;
 
   return (
     <View style={styles.flex}>
       <ScreenBackground mood="auth" />
-      <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
+      <Animated.View entering={FadeIn.duration(350)} style={styles.flex}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.flex}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingTop: Math.max(insets.top, spacing.lg) + spacing.lg },
+            ]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Branding */}
-            <View>
-              <LinearGradient
-                colors={gradients.hero.colors as any}
-                start={gradients.hero.start}
-                end={gradients.hero.end}
-                style={styles.branding}
-              >
-                <Feather name="zap" size={32} color="#FFFFFF" />
-                <Text style={styles.brandName}>SkillBridge</Text>
-                <Text style={styles.brandTagline}>Learn. Teach. Earn.</Text>
-              </LinearGradient>
+            {/* Brand Lockup */}
+            <View style={styles.brandRow}>
+              <View style={[styles.brandIcon, { backgroundColor: colors.primary }]}>
+                <Feather name="book-open" size={20} color="#FFFFFF" />
+              </View>
+              <Text style={[typography.h3, { color: colors.text }]}>SkillBridge</Text>
             </View>
 
-            {/* Form */}
-            <View>
-              <Text style={[typography.h1, { color: colors.text, marginTop: spacing.xxl }]}>
+            {/* Heading */}
+            <View style={styles.headingBlock}>
+              <Text style={[typography.h1, { color: colors.text }]}>
                 Welcome back
               </Text>
               <Text style={[typography.body, { color: colors.textMuted, marginTop: spacing.xs }]}>
-                Log in to continue your journey.
+                Sign in to continue learning and connecting with mentors.
               </Text>
             </View>
 
-            <View style={styles.formSection}>
+            {/* Form Card */}
+            <View
+              style={[
+                styles.formCard,
+                getShadow(colors, "sm"),
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
               <Controller
                 control={control}
                 name="email"
                 render={({ field: { onChange, onBlur, value } }) => (
                   <TextField
                     label="Email"
+                    placeholder="you@example.com"
                     autoCapitalize="none"
                     keyboardType="email-address"
                     textContentType="username"
@@ -126,6 +132,7 @@ export function LoginScreen({ navigation }: Props) {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <TextField
                     label="Password"
+                    placeholder="Enter your password"
                     secureTextEntry
                     textContentType="password"
                     autoComplete="password"
@@ -138,13 +145,13 @@ export function LoginScreen({ navigation }: Props) {
               />
 
               <Pressable onPress={() => navigation.navigate("ForgotPassword")} style={styles.forgotLink}>
-                <Text style={[typography.caption, { color: colors.primary }]}>
+                <Text style={[typography.caption, { color: colors.primary, fontWeight: "600" }]}>
                   Forgot password?
                 </Text>
               </Pressable>
 
               {serverError ? (
-                <View style={[styles.errorBox, { backgroundColor: colors.danger + "12" }]}>
+                <View style={[styles.errorBox, { backgroundColor: colors.danger + "12", borderColor: colors.danger + "30" }]}>
                   <Feather name="alert-circle" size={16} color={colors.danger} />
                   <Text style={[typography.caption, { color: colors.danger, marginLeft: spacing.sm, flex: 1 }]}>
                     {serverError}
@@ -159,14 +166,17 @@ export function LoginScreen({ navigation }: Props) {
               />
             </View>
 
-          <View>
-            <Button
-              label="New here? Create an account"
-              variant="ghost"
-              onPress={() => navigation.navigate("Signup")}
-            />
-          </View>
-        </ScrollView>
+            <View style={styles.footerRow}>
+              <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
+                Don't have an account?{" "}
+              </Text>
+              <Pressable onPress={() => navigation.navigate("Signup")} hitSlop={8}>
+                <Text style={[typography.bodySmall, { color: colors.primary, fontWeight: "600" }]}>
+                  Create account
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Animated.View>
     </View>
@@ -179,39 +189,46 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
+    justifyContent: "center",
   },
-
-  branding: {
+  brandRow: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingTop: spacing.screen + spacing.xl,
-    paddingBottom: spacing.xl,
-    borderRadius: radii.lg,
-    marginTop: spacing.lg,
+    gap: spacing.sm + 2,
   },
-  brandName: {
-    ...typography.h1,
-    color: "#FFFFFF",
-    marginTop: spacing.md,
+  brandIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  brandTagline: {
-    ...typography.body,
-    color: "rgba(255,255,255,0.7)",
-    marginTop: spacing.xs,
-  },
-
-  formSection: {
+  headingBlock: {
     marginTop: spacing.xl,
+    marginBottom: spacing.lg,
+  },
+  formCard: {
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    padding: spacing.lg,
   },
   forgotLink: {
     alignSelf: "flex-end",
     marginBottom: spacing.md,
+    marginTop: -spacing.xs,
   },
-
   errorBox: {
     flexDirection: "row",
     alignItems: "center",
     padding: spacing.md,
     borderRadius: radii.md,
+    borderWidth: 1,
     marginBottom: spacing.md,
+  },
+  footerRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: spacing.xl,
   },
 });

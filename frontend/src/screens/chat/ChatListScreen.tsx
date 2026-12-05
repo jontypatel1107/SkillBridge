@@ -140,6 +140,7 @@ export function ChatListScreen({ navigation }: Props) {
                   navigation.navigate("Conversation", {
                     userId: item._id,
                     userName: item.user.name,
+                    userAvatar: item.user.avatarUrl,
                   })
                 }
                 style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}

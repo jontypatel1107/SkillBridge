@@ -59,7 +59,7 @@ export function ConversationScreen({ route, navigation }: Props) {
   const tabBarHeight = useBottomTabBarHeight();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const { userId, userName } = route.params;
+  const { userId, userName, userAvatar } = route.params;
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector((s) => s.auth.user);
   const meId = currentUser?.id ?? currentUser?._id ?? "";
@@ -80,7 +80,7 @@ export function ConversationScreen({ route, navigation }: Props) {
       headerTitle: () => (
         <View style={styles.headerTitle}>
           <View style={styles.headerAvatarWrap}>
-            <Avatar uri={undefined} name={userName} size={38} />
+            <Avatar uri={userAvatar} name={userName} size={38} />
             {online ? <View style={[styles.headerOnlineDot, { backgroundColor: colors.success, borderColor: colors.surface }]} /> : null}
           </View>
           <View>
@@ -108,7 +108,7 @@ export function ConversationScreen({ route, navigation }: Props) {
         </Pressable>
       ),
     });
-  }, [navigation, userName, userId, colors, online]);
+  }, [navigation, userName, userAvatar, userId, colors, online]);
 
   useEffect(() => {
     if (history) setMessages(history);
