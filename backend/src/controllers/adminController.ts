@@ -15,6 +15,14 @@ export async function listUsers(req: AuthedRequest, res: Response) {
   const filter: Record<string, unknown> = {};
   if (req.query.role) filter.role = req.query.role;
   if (req.query.suspended !== undefined) filter.isSuspended = req.query.suspended === "true";
+  if (typeof req.query.q === "string" && req.query.q.trim()) {
+    const q = req.query.q.trim();
+    filter.$or = [
+      { name: { $regex: q, $options: "i" } },
+      { username: { $regex: q, $options: "i" } },
+      { email: { $regex: q, $options: "i" } },
+    ];
+  }
 
   const [users, total] = await Promise.all([
     User.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
@@ -50,12 +58,18 @@ export async function setSuspended(req: AuthedRequest, res: Response) {
   if (!Types.ObjectId.isValid(req.params.id)) {
     throw new ApiError(400, "Invalid user id");
   }
+  if (req.params.id === req.user!.id) {
+    throw new ApiError(400, "You cannot suspend your own account");
+  }
 
   const { suspended } = req.body as { suspended: boolean };
 
   const user = await User.findByIdAndUpdate(
     req.params.id,
-    { isSuspended: suspended },
+    {
+      isSuspended: suspended,
+      ...(suspended ? { refreshTokenHash: null } : {}),
+    },
     { new: true }
   );
   if (!user) {
