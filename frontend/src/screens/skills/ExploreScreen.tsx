@@ -9,26 +9,25 @@ import {
   ActivityIndicator,
   TextInput,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn } from "react-native-reanimated";
 import * as Location from "expo-location";
 import { useTheme } from "@/theme/ThemeProvider";
 import { spacing, typography, radii } from "@/theme/tokens";
-import { getShadow } from "@/theme/shadows";
-import { categoryGradients } from "@/theme/gradients";
 import { SearchBar } from "@/components/SearchBar";
 import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { SkeletonCard } from "@/components/Skeleton";
 import { MentorCard } from "@/components/MentorCard";
+import { SkillCard } from "@/components/SkillCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ScreenBackground } from "@/components/ScreenBackground";
 import { useSearchSkillsQuery } from "@/redux/api/skillsApi";
 import { useNearbyMentorsQuery } from "@/redux/api/userApi";
 import { useAppSelector } from "@/hooks/redux";
-import { Skill, SkillCategory, User } from "@/types";
-import { Avatar } from "@/components/Avatar";
+import { usePresence } from "@/hooks/usePresence";
+import { Skill, SkillCategory } from "@/types";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { ExploreStackParamList } from "@/navigation/types";
 
@@ -54,10 +53,16 @@ const SORT_OPTIONS: { label: string; value: "newest" | "priceLowHigh" | "priceHi
   { label: "Top Rated", value: "topRated" },
 ];
 
-export function ExploreScreen({ navigation }: Props) {
+export function ExploreScreen({ navigation, route }: Props) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { isOnline } = usePresence();
+
   const [query, setQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<SkillCategory | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<SkillCategory | null>(
+    route.params?.category ?? null
+  );
   const [sort, setSort] = useState<"newest" | "priceLowHigh" | "priceHighLow" | "topRated">("newest");
   const [showFilters, setShowFilters] = useState(false);
   const [minPrice, setMinPrice] = useState("");
@@ -68,8 +73,23 @@ export function ExploreScreen({ navigation }: Props) {
   const [page, setPage] = useState(1);
   const [allSkills, setAllSkills] = useState<Skill[]>([]);
 
+  useEffect(() => {
+    if (route.params?.category !== undefined) {
+      setSelectedCategory(route.params.category ?? null);
+      setPage(1);
+    }
+  }, [route.params?.category]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
   const { data, isLoading, isFetching, refetch } = useSearchSkillsQuery({
-    q: query.trim() || undefined,
+    q: debouncedQuery || undefined,
     category: selectedCategory ?? undefined,
     sort,
     minPrice: appliedMinPrice,
@@ -80,7 +100,6 @@ export function ExploreScreen({ navigation }: Props) {
   const pagination = data?.pagination;
   const mentors = data?.mentors ?? [];
 
-  // ---- Nearby mentors (uses your profile location, or device location as a fallback) ----
   const viewer = useAppSelector((s) => s.auth.user);
   const profileLoc = viewer?.location as { coordinates?: [number, number] } | undefined;
   const [deviceLoc, setDeviceLoc] = useState<{ lat: number; lng: number } | null>(null);
@@ -129,7 +148,6 @@ export function ExploreScreen({ navigation }: Props) {
     }
   }, [profileLoc, deviceLoc, tryDeviceLocation]);
 
-
   useEffect(() => {
     if (page === 1) {
       setAllSkills(data?.skills ?? []);
@@ -156,17 +174,8 @@ export function ExploreScreen({ navigation }: Props) {
     setPage(1);
   }, [minPrice, maxPrice]);
 
-  const handleClearPrice = useCallback(() => {
-    setMinPrice("");
-    setMaxPrice("");
-    setAppliedMinPrice(undefined);
-    setAppliedMaxPrice(undefined);
-    setPage(1);
-  }, []);
-
   const handleSearchChange = useCallback((text: string) => {
     setQuery(text);
-    setPage(1);
   }, []);
 
   const loadMore = useCallback(() => {
@@ -190,31 +199,26 @@ export function ExploreScreen({ navigation }: Props) {
   return (
     <View style={styles.flex}>
       <ScreenBackground mood="explore" />
-      <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
-        {/* Header */}
-        <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-          <LinearGradient
-            colors={[colors.primary, colors.cyan]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroCard}
-          >
-            <Text style={styles.heroEyebrow}>Discover</Text>
-            <Text style={styles.heroTitle}>Find your next skill.</Text>
-            <Text style={styles.heroSubtitle}>
-              Explore curated classes, mentors, and high-impact learning paths.
-            </Text>
-            <View style={styles.heroStatsRow}>
-              <View style={styles.heroStatPill}>
-                <Feather name="users" size={12} color="#FFFFFF" />
-                <Text style={styles.heroStatText}>Top mentors</Text>
-              </View>
-              <View style={styles.heroStatPill}>
-                <Feather name="trending-up" size={12} color="#FFFFFF" />
-                <Text style={styles.heroStatText}>Fresh picks</Text>
-              </View>
-            </View>
-          </LinearGradient>
+      <Animated.View entering={FadeIn.duration(350)} style={styles.flex}>
+        {/* Compact Functional Header */}
+        <View
+          style={[
+            styles.header,
+            {
+              paddingTop: Math.max(insets.top, spacing.md) + spacing.sm,
+              backgroundColor: colors.surface,
+              borderBottomColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.titleRow}>
+            <Text style={[typography.h2, { color: colors.text }]}>Explore</Text>
+            {pagination?.total !== undefined ? (
+              <Text style={[typography.caption, { color: colors.textMuted }]}>
+                {pagination.total} listing{pagination.total === 1 ? "" : "s"}
+              </Text>
+            ) : null}
+          </View>
 
           <SearchBar
             value={query}
@@ -224,34 +228,45 @@ export function ExploreScreen({ navigation }: Props) {
           />
 
           <View style={styles.toolbarRow}>
-            <View style={styles.sortRow}>
-              {SORT_OPTIONS.map((opt) => (
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              data={SORT_OPTIONS}
+              keyExtractor={(o) => o.value}
+              contentContainerStyle={styles.sortRow}
+              renderItem={({ item }) => (
                 <Chip
-                  key={opt.value}
-                  label={opt.label}
-                  selected={sort === opt.value}
-                  onPress={() => handleSortChange(opt.value)}
+                  label={item.label}
+                  selected={sort === item.value}
+                  onPress={() => handleSortChange(item.value)}
                   style={styles.sortChip}
                 />
-              ))}
-            </View>
+              )}
+            />
             <Pressable
               onPress={() => setShowFilters((v) => !v)}
-            style={[
-              styles.filterToggle,
-              {
-                backgroundColor: hasActiveFilters ? colors.primary + "18" : colors.surfaceMuted,
-                borderColor: hasActiveFilters ? colors.primary : colors.border,
-              },
-            ]}
-          >
-            <Feather name="sliders" size={16} color={hasActiveFilters ? colors.primary : colors.textMuted} />
-          </Pressable>
-        </View>
+              style={[
+                styles.filterToggle,
+                {
+                  backgroundColor: hasActiveFilters || showFilters ? colors.primaryMuted : colors.surfaceMuted,
+                  borderColor: hasActiveFilters || showFilters ? colors.primary : colors.border,
+                },
+              ]}
+              accessibilityLabel="Toggle price filters"
+            >
+              <Feather
+                name="sliders"
+                size={16}
+                color={hasActiveFilters || showFilters ? colors.primary : colors.textMuted}
+              />
+            </Pressable>
+          </View>
 
-        {showFilters && (
-          <View style={[styles.filterPanel, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-            <Text style={[typography.caption, { color: colors.textMuted, marginBottom: spacing.sm }]}>Price Range ($/hr)</Text>
+          {showFilters && (
+            <View style={[styles.filterPanel, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+              <Text style={[typography.caption, { color: colors.textMuted, marginBottom: spacing.sm }]}>
+                Hourly rate ($/hr)
+              </Text>
               <View style={styles.priceRow}>
                 <TextInput
                   style={[styles.priceInput, { backgroundColor: colors.surface, color: colors.text, borderColor: colors.border }]}
@@ -279,279 +294,188 @@ export function ExploreScreen({ navigation }: Props) {
                   </Pressable>
                 )}
               </View>
-          </View>
-        )}
+            </View>
+          )}
 
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={CATEGORIES}
-          keyExtractor={(c) => c.key}
-          contentContainerStyle={styles.chipList}
-          renderItem={({ item }) => {
-            const isAll = item.label === "All";
-            const selected = isAll ? !selectedCategory : selectedCategory === item.key;
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            data={CATEGORIES}
+            keyExtractor={(c) => c.key}
+            contentContainerStyle={styles.chipList}
+            renderItem={({ item }) => {
+              const isAll = item.label === "All";
+              const selected = isAll ? !selectedCategory : selectedCategory === item.key;
 
-            return (
-              <Chip
-                label={item.label}
-                selected={selected}
-                onPress={() => {
-                  if (isAll) {
-                    setSelectedCategory(null);
-                    setPage(1);
-                  } else {
-                    handleCategoryPress(item.key as SkillCategory);
+              return (
+                <Chip
+                  label={item.label}
+                  selected={selected}
+                  onPress={() => {
+                    if (isAll) {
+                      setSelectedCategory(null);
+                      setPage(1);
+                    } else {
+                      handleCategoryPress(item.key as SkillCategory);
+                    }
+                  }}
+                  icon={
+                    <Feather
+                      name={item.icon as any}
+                      size={13}
+                      color={selected ? "#FFFFFF" : colors.textMuted}
+                    />
                   }
-                }}
-                icon={
-                  <Feather
-                    name={item.icon as any}
-                    size={14}
-                    color={selected ? "#FFFFFF" : colors.textMuted}
-                  />
-                }
-              />
-            );
-          }}
-        />
-      </View>
-
-      {/* Results */}
-      {isLoading ? (
-        <View style={styles.listContent}>
-          <SkeletonCard />
-          <SkeletonCard style={{ marginTop: spacing.md }} />
-          <SkeletonCard style={{ marginTop: spacing.md }} />
+                />
+              );
+            }}
+          />
         </View>
-      ) : (
-        <FlatList
-          data={allSkills}
-          keyExtractor={(item) => item._id}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isFetching && page === 1}
-              onRefresh={() => {
-                setPage(1);
-                refetch();
-              }}
-            />
-          }
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.3}
-          ListHeaderComponent={
-            <>
-              {nearCenter && (nearbyMentors.length > 0 || nearbyLoading) ? (
-                <View style={styles.mentorSection}>
-                  <SectionHeader
-                    title="Nearby Mentors"
-                    action={locating ? "Locating…" : "Use my location"}
-                    onAction={locating ? undefined : () => tryDeviceLocation(true)}
-                  />
-                  {nearbyLoading ? (
-                    <View style={styles.nearbyLoader}>
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    </View>
-                  ) : (
+
+        {/* Results */}
+        {isLoading ? (
+          <View style={styles.listContent}>
+            <SkeletonCard />
+            <SkeletonCard style={{ marginTop: spacing.md }} />
+            <SkeletonCard style={{ marginTop: spacing.md }} />
+          </View>
+        ) : (
+          <FlatList
+            data={allSkills}
+            keyExtractor={(item) => item._id}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={isFetching && page === 1}
+                onRefresh={() => {
+                  setPage(1);
+                  refetch();
+                }}
+              />
+            }
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.3}
+            ListHeaderComponent={
+              <>
+                {nearCenter && (nearbyMentors.length > 0 || nearbyLoading) ? (
+                  <View style={styles.mentorSection}>
+                    <SectionHeader
+                      title="Nearby mentors"
+                      action={locating ? "Locating…" : "Update location"}
+                      onAction={locating ? undefined : () => tryDeviceLocation(true)}
+                    />
+                    {nearbyLoading ? (
+                      <View style={styles.nearbyLoader}>
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      </View>
+                    ) : (
+                      <FlatList
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        data={nearbyMentors}
+                        keyExtractor={(m) => m.id ?? m._id ?? m.username}
+                        contentContainerStyle={styles.mentorList}
+                        renderItem={({ item }) => {
+                          const mId = item.id ?? item._id;
+                          const distLabel =
+                            item.distanceKm != null
+                              ? `${item.distanceKm < 1 ? "<1" : item.distanceKm} km away`
+                              : item.location?.city ?? "Nearby";
+                          return (
+                            <MentorCard
+                              mentor={item}
+                              online={mId ? isOnline(mId) : undefined}
+                              subtitle={distLabel}
+                              onPress={() =>
+                                navigation.navigate("MentorDetail", {
+                                  username: item.username,
+                                  mentor: item,
+                                })
+                              }
+                            />
+                          );
+                        }}
+                      />
+                    )}
+                  </View>
+                ) : null}
+
+                {mentors.length > 0 ? (
+                  <View style={styles.mentorSection}>
+                    <SectionHeader title="Mentors" />
                     <FlatList
                       horizontal
                       showsHorizontalScrollIndicator={false}
-                      data={nearbyMentors}
+                      data={mentors}
                       keyExtractor={(m) => m.id ?? m._id ?? m.username}
                       contentContainerStyle={styles.mentorList}
-                      renderItem={({ item }) => (
-                        <NearbyMentorCard
-                          mentor={item}
-                          onPress={() =>
-                            navigation.navigate("MentorDetail", {
-                              username: item.username,
-                              mentor: item,
-                            })
-                          }
-                        />
-                      )}
+                      renderItem={({ item }) => {
+                        const mId = item.id ?? item._id;
+                        return (
+                          <MentorCard
+                            mentor={item}
+                            online={mId ? isOnline(mId) : undefined}
+                            onPress={() =>
+                              navigation.navigate("MentorDetail", {
+                                username: item.username,
+                                mentor: item,
+                              })
+                            }
+                          />
+                        );
+                      }}
                     />
-                  )}
-                </View>
-              ) : null}
-              {mentors.length > 0 ? (
-                <View style={styles.mentorSection}>
-                  <SectionHeader title="Mentors" />
-                  <FlatList
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    data={mentors}
-                    keyExtractor={(m) => m.id ?? m._id ?? m.username}
-                    contentContainerStyle={styles.mentorList}
-                    renderItem={({ item }) => (
-                      <MentorCard
-                        mentor={item}
-                        onPress={() =>
-                          navigation.navigate("MentorDetail", {
-                            username: item.username,
-                            mentor: item,
-                          })
-                        }
-                      />
-                    )}
-                  />
-                </View>
-              ) : null}
-              {hasActiveFilters || query.trim() ? (
-                <View style={styles.resultInfo}>
-                  <Text style={[typography.caption, { color: colors.textMuted }]}>
-                    {pagination?.total ?? allSkills.length} result{(pagination?.total ?? allSkills.length) !== 1 ? "s" : ""} found
+                  </View>
+                ) : null}
+
+                {hasActiveFilters || debouncedQuery ? (
+                  <View style={styles.resultInfo}>
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>
+                      {pagination?.total ?? allSkills.length} result{(pagination?.total ?? allSkills.length) !== 1 ? "s" : ""} found
+                    </Text>
+                  </View>
+                ) : null}
+              </>
+            }
+            ListEmptyComponent={
+              mentors.length === 0 ? (
+                <EmptyState
+                  icon="search"
+                  title="No matches found"
+                  subtitle="Try a different search term or adjust your filters."
+                  action={
+                    hasActiveFilters ? (
+                      <Chip label="Clear filters" onPress={resetAllFilters} />
+                    ) : undefined
+                  }
+                />
+              ) : null
+            }
+            ListFooterComponent={
+              isFetching && page > 1 ? (
+                <View style={styles.footerLoader}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={[typography.caption, { color: colors.textMuted, marginLeft: spacing.sm }]}>
+                    Loading more...
                   </Text>
                 </View>
-              ) : null}
-            </>
-          }
-          ListEmptyComponent={
-            mentors.length === 0 ? (
-              <EmptyState
-                icon="🔍"
-                title="No matches found"
-                subtitle="Try a different search term or adjust your filters."
-                action={
-                  hasActiveFilters ? (
-                    <Chip label="Clear filters" onPress={resetAllFilters} />
-                  ) : undefined
-                }
-              />
-            ) : null
-          }
-          ListFooterComponent={
-            isFetching && page > 1 ? (
-              <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={[typography.caption, { color: colors.textMuted, marginLeft: spacing.sm }]}>
-                  Loading more...
+              ) : pagination && page >= pagination.totalPages && allSkills.length > 0 ? (
+                <Text style={[typography.caption, { color: colors.textMuted, textAlign: "center", marginTop: spacing.md }]}>
+                  You've reached the end
                 </Text>
-              </View>
-            ) : pagination && page >= pagination.totalPages && allSkills.length > 0 ? (
-              <Text style={[typography.caption, { color: colors.textMuted, textAlign: "center", marginTop: spacing.md }]}>
-                You've reached the end
-              </Text>
-            ) : null
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => navigation.navigate("SkillDetail", { skillId: item._id })}
-              style={({ pressed }) => ({ opacity: pressed ? 0.95 : 1 })}
-            >
-              <ExploreResultCard skill={item} />
-            </Pressable>
-          )}
-        />
-      )}
-      </Animated.View>
-    </View>
-  );
-}
-
-function NearbyMentorCard({
-  mentor,
-  onPress,
-}: {
-  mentor: User;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const area = mentor.location?.city;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.nearbyCard,
-        getShadow(colors, "sm"),
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          opacity: pressed ? 0.95 : 1,
-        },
-      ]}
-    >
-      <Avatar uri={mentor.avatarUrl} name={mentor.name} size={48} online />
-      <Text style={[typography.bodyMedium, { color: colors.text, marginTop: spacing.sm }]} numberOfLines={1}>
-        {mentor.name}
-      </Text>
-      <View style={styles.nearbyBadge}>
-        <Feather name="map-pin" size={12} color={colors.primary} />
-        <Text style={[typography.tiny, { color: colors.primary, marginLeft: 4 }]}>
-          {mentor.distanceKm != null
-            ? `${mentor.distanceKm < 1 ? "<1" : mentor.distanceKm} km away`
-            : area ?? "Nearby"}
-        </Text>
-      </View>
-      {mentor.skills && mentor.skills.length > 0 ? (
-        <Text style={[typography.caption, { color: colors.textMuted, marginTop: 2 }]} numberOfLines={1}>
-          {mentor.skills[0]}
-        </Text>
-      ) : null}
-      <View style={styles.rating}>
-        {mentor.rating ? (
-          <Text style={[typography.small, { color: colors.warning }]}>
-            ⭐ {mentor.rating.toFixed(1)}
-          </Text>
-        ) : (
-          <Text style={[typography.small, { color: colors.textMuted }]}>New</Text>
+              ) : null
+            }
+            renderItem={({ item }) => (
+              <SkillCard
+                skill={item}
+                style={{ marginBottom: spacing.sm + 4 }}
+                onPress={() => navigation.navigate("SkillDetail", { skillId: item._id })}
+              />
+            )}
+          />
         )}
-      </View>
-    </Pressable>
-  );
-}
-
-function ExploreResultCard({ skill }: { skill: Skill }) {
-  const { colors } = useTheme();
-  const mentor = typeof skill.mentor === "object" ? (skill.mentor as User) : null;
-  const grad = categoryGradients[skill.category] ?? categoryGradients.development;
-
-  return (
-    <View
-      style={[
-        styles.resultCard,
-        getShadow(colors, "sm"),
-        { backgroundColor: colors.surface, borderColor: colors.border },
-      ]}
-    >
-      <View style={styles.resultLeft}>
-        <View style={[styles.resultIcon, { backgroundColor: grad.colors[0] + "18" }]}>
-          <Feather name="layers" size={20} color={grad.colors[0]} />
-        </View>
-      </View>
-      <View style={styles.resultContent}>
-        <View style={styles.resultTopRow}>
-          <Text style={[typography.bodyMedium, { color: colors.text }]} numberOfLines={1}>
-            {skill.title}
-          </Text>
-          <View style={[styles.pricePill, { backgroundColor: colors.primaryMuted }]}>
-            <Text style={[typography.bodyMedium, { color: colors.primary, fontWeight: "700" }]}>
-              ${skill.hourlyPrice}
-            </Text>
-          </View>
-        </View>
-        <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: 6 }]} numberOfLines={2}>
-          {skill.description}
-        </Text>
-        <View style={styles.resultMeta}>
-          <View style={[styles.miniCategory, { backgroundColor: grad.colors[0] + "18" }]}>
-            <Text style={[typography.tiny, { color: grad.colors[0], textTransform: "capitalize" }]}>
-              {skill.category}
-            </Text>
-          </View>
-          {mentor ? (
-            <View style={styles.resultMentor}>
-              <Avatar uri={mentor.avatarUrl} name={mentor.name} size={16} />
-              <Text style={[typography.caption, { color: colors.textMuted }]}>
-                {mentor.name}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -560,76 +484,35 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: spacing.sm + 4,
+    borderBottomWidth: 1,
   },
-  heroCard: {
-    borderRadius: radii.xl,
-    padding: spacing.lg,
-    overflow: "hidden",
-  },
-  heroEyebrow: {
-    ...typography.caption,
-    color: "rgba(255,255,255,0.8)",
-    letterSpacing: 1.2,
-    fontWeight: "800",
-  },
-  heroTitle: {
-    ...typography.h2,
-    color: "#FFFFFF",
-    marginTop: spacing.sm,
-  },
-  heroSubtitle: {
-    ...typography.body,
-    color: "rgba(255,255,255,0.85)",
-    marginTop: spacing.xs,
-    lineHeight: 22,
-  },
-  heroStatsRow: {
+  titleRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  heroStatPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255,255,255,0.16)",
-    borderRadius: radii.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  heroStatText: {
-    ...typography.caption,
-    color: "#FFFFFF",
-    fontWeight: "700",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    marginBottom: spacing.sm + 2,
   },
   searchBar: {
-    marginTop: spacing.md,
+    marginTop: 0,
   },
   toolbarRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: spacing.md,
+    marginTop: spacing.sm + 4,
   },
   sortRow: {
-    flexDirection: "row",
-    flex: 1,
-    gap: spacing.xs,
-    flexWrap: "nowrap",
+    gap: spacing.xs + 2,
+    paddingRight: spacing.sm,
   },
   sortChip: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
+    minHeight: 34,
   },
   filterToggle: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: radii.md,
     alignItems: "center",
     justifyContent: "center",
@@ -637,9 +520,9 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   filterPanel: {
-    marginTop: spacing.md,
+    marginTop: spacing.sm + 4,
     padding: spacing.md,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     borderWidth: 1,
   },
   priceRow: {
@@ -649,116 +532,48 @@ const styles = StyleSheet.create({
   },
   priceInput: {
     flex: 1,
-    height: 42,
-    borderRadius: radii.md,
+    height: 40,
+    borderRadius: radii.sm,
     borderWidth: 1,
     paddingHorizontal: spacing.md,
     ...typography.bodySmall,
   },
   applyBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.md,
+    width: 38,
+    height: 38,
+    borderRadius: radii.sm,
     alignItems: "center",
     justifyContent: "center",
   },
   chipList: {
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    paddingBottom: spacing.xs,
+    gap: spacing.xs + 2,
+    marginTop: spacing.sm + 4,
   },
   listContent: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.xl,
   },
   resultInfo: {
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm + 4,
   },
   mentorSection: {
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   mentorList: {
-    gap: spacing.md,
+    gap: spacing.sm + 4,
     paddingRight: spacing.lg,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
   },
   nearbyLoader: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: spacing.lg,
   },
-  nearbyCard: {
-    width: 130,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    padding: spacing.md,
-    alignItems: "center",
-  },
-  nearbyBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: spacing.xs,
-  },
-  rating: {
-    marginTop: spacing.xs,
-  },
   footerLoader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: spacing.lg,
-  },
-  resultCard: {
-    flexDirection: "row",
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  resultLeft: {
-    marginRight: spacing.md,
-    justifyContent: "center",
-  },
-  resultIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  resultContent: {
-    flex: 1,
-  },
-  resultTopRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  pricePill: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 5,
-    borderRadius: radii.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  resultMeta: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-  },
-  miniCategory: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: radii.full,
-  },
-  resultMentor: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    maxWidth: "60%",
   },
 });

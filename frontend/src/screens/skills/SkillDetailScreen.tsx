@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   Pressable,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -17,7 +16,7 @@ import { categoryGradients } from "@/theme/gradients";
 import { ScreenBackground } from "@/components/ScreenBackground";
 import { Button } from "@/components/Button";
 import { Avatar } from "@/components/Avatar";
-import { Divider } from "@/components/Divider";
+import { CATEGORY_ICONS } from "@/components/SkillCard";
 import { useGetSkillQuery } from "@/redux/api/skillsApi";
 import { useMentorReviewsQuery } from "@/redux/api/reviewsApi";
 import { User } from "@/types";
@@ -46,148 +45,201 @@ export function SkillDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  const grad = categoryGradients[skill.category] ?? categoryGradients.development;
-  const priceLabel = "$" + skill.hourlyPrice + "/hr";
+  const accentColor = categoryGradients[skill.category]?.colors[0] ?? colors.primary;
+  const categoryIcon = CATEGORY_ICONS[skill.category] ?? "layers";
 
   const openChat = () => {
     if (!mentor) return;
     const mentorId = mentor.id ?? mentor._id;
     navigation.getParent()?.navigate("ChatTab", {
       screen: "Conversation",
-      params: { userId: mentorId, userName: mentor.name },
+      params: { userId: mentorId, userName: mentor.name, userAvatar: mentor.avatarUrl },
     });
   };
 
   return (
     <View style={styles.flex}>
       <ScreenBackground mood="chat" />
-      <Animated.View entering={FadeIn.duration(400)} style={styles.flex}>
+      <Animated.View entering={FadeIn.duration(350)} style={styles.flex}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-          <View style={[styles.topBar, { backgroundColor: colors.background }]}>
-            <Pressable onPress={() => navigation.goBack()} style={[styles.backButton, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
-              <Feather name="chevron-left" size={24} color={colors.text} />
-            </Pressable>
-            <Text style={[styles.pageTitle, { color: colors.text }]}>Skill Details</Text>
-          </View>
-
-          <LinearGradient
-            colors={grad.colors as any}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.hero}
+          {/* Summary Header Card */}
+          <View
+            style={[
+              styles.heroCard,
+              getShadow(colors, "sm"),
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
           >
-            <View style={styles.heroContent}>
-              <View style={styles.heroTopRow}>
-                <View style={styles.categoryBadge}>
-                  <Text style={styles.categoryText}>{skill.category}</Text>
-                </View>
-                <View style={styles.priceBadge}>
-                  <Text style={styles.priceText}>{priceLabel.split("/")[0]}</Text>
-                  <Text style={styles.priceUnit}>/hr</Text>
-                </View>
+            <View style={styles.heroTopRow}>
+              <View style={[styles.categoryBadge, { backgroundColor: accentColor + "14" }]}>
+                <Feather name={categoryIcon} size={13} color={accentColor} />
+                <Text style={[typography.small, { color: accentColor, textTransform: "capitalize" }]}>
+                  {skill.category}
+                </Text>
               </View>
-              <Text style={styles.heroTitle}>{skill.title}</Text>
-            </View>
-          </LinearGradient>
 
-          {mentor ? (
-            <View>
-              <View style={styles.section}>
-                <View style={[styles.mentorCard, getShadow(colors, "md"), { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <View style={styles.bookingPanel}>
-                    <Pressable
-                      onPress={openChat}
-                      style={({ pressed }) => [
-                        styles.bookingButton,
-                        styles.darkButton,
-                        {
-                          backgroundColor: colors.surfaceMuted,
-                          borderColor: colors.border,
-                          opacity: pressed ? 0.9 : 1,
-                        },
-                      ]}
-                    >
-                      <Feather name="message-circle" size={18} color={colors.text} />
-                      <Text style={[styles.bookingButtonText, { color: colors.text }]}>Message</Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() => navigation.navigate("BookSession", { skillId })}
-                      style={({ pressed }) => [
-                        styles.bookingButton,
-                        styles.primaryButton,
-                        { backgroundColor: colors.primary, opacity: pressed ? 0.92 : 1 },
-                      ]}
-                    >
-                      <Feather name="calendar" size={18} color="#FFFFFF" />
-                      <Text style={[styles.bookingButtonText, { color: "#FFFFFF" }]}>Book Session</Text>
-                    </Pressable>
-                  </View>
-                </View>
+              <View style={[styles.priceBadge, { backgroundColor: colors.primaryMuted }]}>
+                <Text style={[typography.h3, { color: colors.primary }]}>
+                  ${skill.hourlyPrice}
+                </Text>
+                <Text style={[typography.caption, { color: colors.primary }]}>/hr</Text>
               </View>
             </View>
-          ) : null}
 
-          <View>
-            <View style={styles.section}>
-              <Text style={[typography.h4, { color: colors.text, marginBottom: spacing.md }]}>About this skill</Text>
-              <Text style={[typography.body, { color: colors.textMuted, lineHeight: 24 }]}>{skill.description}</Text>
-            </View>
+            <Text style={[typography.h1, { color: colors.text, marginTop: spacing.md }]}>
+              {skill.title}
+            </Text>
+
+            {mentor ? (
+              <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
+                <Button
+                  label="Message"
+                  variant="outline"
+                  onPress={openChat}
+                  icon={<Feather name="message-circle" size={17} color={colors.primary} />}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  label="Book Session"
+                  onPress={() => navigation.navigate("BookSession", { skillId })}
+                  icon={<Feather name="calendar" size={17} color="#FFFFFF" />}
+                  style={{ flex: 1.2 }}
+                />
+              </View>
+            ) : null}
           </View>
 
-          {skill.tags && skill.tags.length > 0 ? (
-            <View>
-              <View style={styles.section}>
-                <Text style={[typography.h4, { color: colors.text, marginBottom: spacing.md }]}>Topics covered</Text>
-                <View style={styles.tagsContainer}>
-                  {skill.tags.map((tag) => (
-                    <View key={tag} style={[styles.tag, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
-                      <Text style={[typography.caption, { color: colors.textMuted }]}>{tag}</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            </View>
-          ) : null}
-
-          <View>
-            <View style={styles.section}>
-              <Text style={[typography.h4, { color: colors.text, marginBottom: spacing.md }]}>{"Reviews " + (reviews ? "(" + reviews.length + ")" : "")}</Text>
-              {reviews && reviews.length > 0 ? (
-                reviews.slice(0, 5).map((r) => (
-                  <View key={r._id} style={[styles.reviewCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                    <View style={styles.reviewHeader}>
-                      <View style={styles.starsRow}>
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Feather key={s} name="star" size={14} color={s <= r.rating ? colors.warning : colors.border} style={{ marginRight: 2 }} />
-                        ))}
-                      </View>
-                      <Text style={[typography.tiny, { color: colors.textMuted }]}>{new Date(r.createdAt).toLocaleDateString()}</Text>
-                    </View>
-                    {r.comment ? (
-                      <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: spacing.sm }]}>{r.comment}</Text>
+          {/* Mentor Trust Card */}
+          {mentor ? (
+            <Pressable
+              onPress={() =>
+                navigation.navigate("MentorDetail", {
+                  username: mentor.username,
+                  mentor,
+                })
+              }
+              style={({ pressed }) => [
+                styles.sectionCard,
+                getShadow(colors, "sm"),
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  opacity: pressed ? 0.94 : 1,
+                },
+              ]}
+            >
+              <View style={styles.mentorHeader}>
+                <Avatar uri={mentor.avatarUrl} name={mentor.name} size={48} />
+                <View style={styles.mentorMeta}>
+                  <View style={styles.mentorNameRow}>
+                    <Text style={[typography.h4, { color: colors.text }]} numberOfLines={1}>
+                      {mentor.name}
+                    </Text>
+                    {mentor.isVerified ? (
+                      <Feather name="check-circle" size={14} color={colors.primary} />
                     ) : null}
                   </View>
-                ))
-              ) : (
-                <Text style={[typography.body, { color: colors.textMuted }]}>No reviews yet. Be the first to book this skill.</Text>
-              )}
-            </View>
+                  <Text style={[typography.caption, { color: colors.textMuted }]}>
+                    @{mentor.username}
+                  </Text>
+                </View>
+
+                {mentor.rating ? (
+                  <View style={[styles.ratingChip, { backgroundColor: colors.surfaceMuted }]}>
+                    <Feather name="star" size={13} color={colors.warning} />
+                    <Text style={[typography.caption, { color: colors.text, fontWeight: "700" }]}>
+                      {mentor.rating.toFixed(1)}
+                    </Text>
+                    {mentor.ratingCount ? (
+                      <Text style={[typography.tiny, { color: colors.textMuted }]}>
+                        ({mentor.ratingCount})
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                <Feather name="chevron-right" size={18} color={colors.textMuted} />
+              </View>
+            </Pressable>
+          ) : null}
+
+          {/* About */}
+          <View
+            style={[
+              styles.sectionCard,
+              getShadow(colors, "sm"),
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[typography.h4, { color: colors.text, marginBottom: spacing.sm }]}>
+              About this skill
+            </Text>
+            <Text style={[typography.body, { color: colors.textMuted, lineHeight: 23 }]}>
+              {skill.description}
+            </Text>
+
+            {skill.tags && skill.tags.length > 0 ? (
+              <View style={styles.tagsWrap}>
+                {skill.tags.map((tag) => (
+                  <View
+                    key={tag}
+                    style={[styles.tag, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}
+                  >
+                    <Text style={[typography.caption, { color: colors.textMuted }]}>{tag}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
 
-          <View style={{ height: 80 }} />
+          {/* Reviews */}
+          <View style={styles.reviewsSection}>
+            <Text style={[typography.h4, { color: colors.text, marginBottom: spacing.md }]}>
+              {"Reviews" + (reviews ? ` (${reviews.length})` : "")}
+            </Text>
+            {reviews && reviews.length > 0 ? (
+              reviews.slice(0, 5).map((r) => (
+                <View
+                  key={r._id}
+                  style={[
+                    styles.reviewCard,
+                    getShadow(colors, "sm"),
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.reviewHeader}>
+                    <View style={styles.starsRow}>
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Feather
+                          key={s}
+                          name="star"
+                          size={14}
+                          color={s <= r.rating ? colors.warning : colors.border}
+                          style={{ marginRight: 2 }}
+                        />
+                      ))}
+                    </View>
+                    <Text style={[typography.tiny, { color: colors.textMuted }]}>
+                      {new Date(r.createdAt).toLocaleDateString()}
+                    </Text>
+                  </View>
+                  {r.comment ? (
+                    <Text style={[typography.bodySmall, { color: colors.textMuted, marginTop: spacing.sm }]}>
+                      {r.comment}
+                    </Text>
+                  ) : null}
+                </View>
+              ))
+            ) : (
+              <View style={[styles.emptyReviews, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[typography.bodySmall, { color: colors.textMuted }]}>
+                  No reviews yet. Be the first to book this skill.
+                </Text>
+              </View>
+            )}
+          </View>
         </ScrollView>
       </Animated.View>
-    </View>
-  );
-}
-
-function StatItem({ icon, value, label, colors }: { icon: string; value: string; label: string; colors: any }) {
-  return (
-    <View style={styles.statItem}>
-      <Feather name={icon as any} size={16} color={colors.primary} />
-      <Text style={[typography.bodyMedium, { color: colors.text, marginTop: 4 }]}>{value}</Text>
-      <Text style={[typography.tiny, { color: colors.textMuted }]}>{label}</Text>
     </View>
   );
 }
@@ -195,138 +247,90 @@ function StatItem({ icon, value, label, colors }: { icon: string; value: string;
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  scrollContent: { paddingBottom: spacing.xxl },
-
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
+  scrollContent: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
   },
-  backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pageTitle: {
-    ...typography.h3,
-    marginLeft: spacing.md,
-  },
-
-  hero: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
+  heroCard: {
     borderRadius: radii.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.xl,
-    paddingHorizontal: spacing.lg,
-  },
-  heroContent: {},
-  priceBadge: {
-    flexDirection: "row",
-    alignItems: "baseline",
+    borderWidth: 1,
+    padding: spacing.lg,
   },
   heroTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: spacing.md,
   },
   categoryBadge: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
     borderRadius: radii.full,
   },
-  categoryText: {
-    ...typography.small,
-    color: "#FFFFFF",
-    letterSpacing: 0.8,
-    fontWeight: "700",
+  priceBadge: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.full,
   },
-  priceText: {
-    ...typography.h2,
-    color: "#FFFFFF",
-    fontWeight: "800",
-    letterSpacing: -1,
-  },
-  priceUnit: {
-    ...typography.body,
-    color: "rgba(255,255,255,0.8)",
-    fontWeight: "600",
-  },
-  heroTitle: {
-    ...typography.h1,
-    color: "#FFFFFF",
-    maxWidth: 300,
-    lineHeight: 54,
-  },
-
-  section: {
-    paddingHorizontal: spacing.lg,
+  actionsRow: {
+    flexDirection: "row",
+    gap: spacing.sm + 2,
     marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-
-  mentorCard: {
+  sectionCard: {
+    marginTop: spacing.md,
     borderRadius: radii.lg,
     borderWidth: 1,
     padding: spacing.lg,
   },
-  bookingPanel: {
+  mentorHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  bookingButton: {
+  mentorMeta: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: radii.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
+  },
+  mentorNameRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
+    gap: 5,
   },
-  darkButton: {
-    borderWidth: 1,
-  },
-  primaryButton: {
-    elevation: 3,
-  },
-  bookingButtonText: {
-    ...typography.bodyMedium,
-    fontWeight: "600",
-  },
-
-  statsRow: {
+  ratingChip: {
     flexDirection: "row",
-    justifyContent: "space-around",
-  },
-  statItem: {
     alignItems: "center",
+    gap: 4,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.full,
   },
-
-  tagsContainer: {
+  tagsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
+    marginTop: spacing.md,
   },
   tag: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
     borderRadius: radii.full,
     borderWidth: 1,
   },
-
+  reviewsSection: {
+    marginTop: spacing.lg,
+  },
   reviewCard: {
     borderRadius: radii.md,
     borderWidth: 1,
     padding: spacing.md,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.sm + 2,
   },
   reviewHeader: {
     flexDirection: "row",
@@ -335,5 +339,11 @@ const styles = StyleSheet.create({
   },
   starsRow: {
     flexDirection: "row",
+  },
+  emptyReviews: {
+    borderRadius: radii.md,
+    borderWidth: 1,
+    padding: spacing.lg,
+    alignItems: "center",
   },
 });
