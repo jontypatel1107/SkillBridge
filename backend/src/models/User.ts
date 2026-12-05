@@ -24,6 +24,7 @@ export interface IUser extends Document {
   ratingCount: number;
   followers: Types.ObjectId[];
   following: Types.ObjectId[];
+  savedSkills: Types.ObjectId[];
   isVerified: boolean;
   isSuspended: boolean;
   refreshTokenHash?: string | null;
@@ -82,6 +83,7 @@ const userSchema = new Schema<IUser>(
     ratingCount: { type: Number, default: 0 },
     followers: [{ type: Schema.Types.ObjectId, ref: "User" }],
     following: [{ type: Schema.Types.ObjectId, ref: "User" }],
+    savedSkills: [{ type: Schema.Types.ObjectId, ref: "Skill" }],
     isVerified: { type: Boolean, default: false },
     isSuspended: { type: Boolean, default: false },
     refreshTokenHash: { type: String, select: false, default: null },

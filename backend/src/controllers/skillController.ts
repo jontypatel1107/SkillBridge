@@ -97,7 +97,7 @@ export async function getSkill(req: Request, res: Response) {
 
   const skill = await Skill.findById(req.params.id).populate(
     "mentor",
-    "name username avatarUrl bio rating ratingCount location"
+    "name username avatarUrl bio rating ratingCount isVerified location"
   );
 
   if (!skill) {
@@ -151,4 +151,51 @@ export async function deleteSkill(req: AuthedRequest, res: Response) {
 export async function myListings(req: AuthedRequest, res: Response) {
   const skills = await Skill.find({ mentor: req.user!.id }).sort({ createdAt: -1 });
   return ok(res, { skills });
+}
+
+export async function getSavedSkills(req: AuthedRequest, res: Response) {
+  const user = await User.findById(req.user!.id).populate({
+    path: "savedSkills",
+    match: { isActive: true },
+    populate: {
+      path: "mentor",
+      select: "name username avatarUrl rating ratingCount isVerified",
+    },
+  });
+
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+  const skills = (user.savedSkills ?? []).filter(Boolean);
+  return ok(res, { skills });
+}
+
+export async function saveSkill(req: AuthedRequest, res: Response) {
+  if (!Types.ObjectId.isValid(req.params.id)) {
+    throw new ApiError(400, "Invalid skill id");
+  }
+
+  const skill = await Skill.findById(req.params.id).select("_id isActive");
+  if (!skill || !skill.isActive) {
+    throw new ApiError(404, "Skill not found");
+  }
+
+  await User.findByIdAndUpdate(req.user!.id, {
+    $addToSet: { savedSkills: skill._id },
+  });
+
+  return ok(res, { saved: true, skillId: skill._id.toString() });
+}
+
+export async function unsaveSkill(req: AuthedRequest, res: Response) {
+  if (!Types.ObjectId.isValid(req.params.id)) {
+    throw new ApiError(400, "Invalid skill id");
+  }
+
+  await User.findByIdAndUpdate(req.user!.id, {
+    $pull: { savedSkills: req.params.id },
+  });
+
+  return ok(res, { saved: false, skillId: req.params.id });
 }

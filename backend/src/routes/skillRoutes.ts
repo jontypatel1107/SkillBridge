@@ -13,6 +13,12 @@ const router = Router();
 
 // Public — browse/search the marketplace
 router.get("/", validateQuery(searchSkillsQuerySchema), skillController.searchSkills);
+
+// Authenticated — saved/bookmarked skills
+router.get("/saved/mine", requireAuth, skillController.getSavedSkills);
+router.post("/:id/save", requireAuth, skillController.saveSkill);
+router.delete("/:id/save", requireAuth, skillController.unsaveSkill);
+
 router.get("/:id", skillController.getSkill);
 
 // Mentor-only — manage own listings
