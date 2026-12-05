@@ -8,6 +8,7 @@ import {
   CreateBookingInput,
   UpdateBookingStatusInput,
   ListBookingsQuery,
+  AvailabilityQuery,
 } from "../validators/bookingValidators";
 import { notify } from "../services/notificationService";
 import { onBookingCompleted } from "../services/gamificationService";
@@ -39,6 +40,57 @@ async function expireStaleConfirmedBookings(userId?: string) {
   await Booking.updateMany(filter, { status: "expired" });
 }
 
+const MAX_BOOKING_DURATION_MS = 480 * 60 * 1000;
+
+async function findMentorConflicts(
+  mentorId: Types.ObjectId | string,
+  windowStart: Date,
+  windowEnd: Date
+) {
+  const candidates = await Booking.find({
+    mentor: mentorId,
+    status: { $in: ["pending", "confirmed"] },
+    scheduledAt: {
+      $gte: new Date(windowStart.getTime() - MAX_BOOKING_DURATION_MS),
+      $lt: windowEnd,
+    },
+  }).select("scheduledAt durationMinutes");
+
+  return candidates
+    .map((b) => {
+      const start = b.scheduledAt;
+      const end = new Date(start.getTime() + b.durationMinutes * 60 * 1000);
+      return { start, end };
+    })
+    .filter((b) => b.start.getTime() < windowEnd.getTime() && b.end.getTime() > windowStart.getTime());
+}
+
+export async function getMentorAvailability(req: AuthedRequest, res: Response) {
+  const { skillId, mentorId, from, to } = (
+    req as AuthedRequest & { validatedQuery: AvailabilityQuery }
+  ).validatedQuery;
+
+  let resolvedMentorId = mentorId;
+  if (!resolvedMentorId && skillId) {
+    const skill = await Skill.findById(skillId).select("mentor isActive");
+    if (!skill || !skill.isActive) {
+      throw new ApiError(404, "Skill listing not found");
+    }
+    resolvedMentorId = skill.mentor.toString();
+  }
+
+  await expireStaleConfirmedBookings(resolvedMentorId);
+
+  const conflicts = await findMentorConflicts(resolvedMentorId!, from, to);
+
+  return ok(res, {
+    bookedRanges: conflicts.map((c) => ({
+      start: c.start.toISOString(),
+      end: c.end.toISOString(),
+    })),
+  });
+}
+
 export async function createBooking(req: AuthedRequest, res: Response) {
   const { skillId, mode, scheduledAt, durationMinutes, location } = req.body as CreateBookingInput;
 
@@ -49,6 +101,15 @@ export async function createBooking(req: AuthedRequest, res: Response) {
 
   if (skill.mentor.toString() === req.user!.id) {
     throw new ApiError(400, "You can't book your own skill listing");
+  }
+
+  await expireStaleConfirmedBookings(skill.mentor.toString());
+
+  const newStart = new Date(scheduledAt);
+  const newEnd = new Date(newStart.getTime() + durationMinutes * 60 * 1000);
+  const conflicts = await findMentorConflicts(skill.mentor, newStart, newEnd);
+  if (conflicts.length > 0) {
+    throw new ApiError(409, "This mentor already has a session booked during that time slot");
   }
 
   const booking = await Booking.create({

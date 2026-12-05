@@ -7,6 +7,7 @@ import {
   createBookingSchema,
   updateBookingStatusSchema,
   listBookingsQuerySchema,
+  availabilityQuerySchema,
 } from "../validators/bookingValidators";
 
 const router = Router();
@@ -15,6 +16,11 @@ router.use(requireAuth);
 
 router.post("/", validate(createBookingSchema), bookingController.createBooking);
 router.get("/", validateQuery(listBookingsQuerySchema), bookingController.listMyBookings);
+router.get(
+  "/availability",
+  validateQuery(availabilityQuerySchema),
+  bookingController.getMentorAvailability
+);
 router.get("/:id", bookingController.getBooking);
 router.patch(
   "/:id/status",

@@ -29,6 +29,21 @@ export const listBookingsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
+export const availabilityQuerySchema = z
+  .object({
+    skillId: objectId.optional(),
+    mentorId: objectId.optional(),
+    from: z.coerce.date(),
+    to: z.coerce.date(),
+  })
+  .refine((d) => Boolean(d.skillId || d.mentorId), {
+    message: "skillId or mentorId is required",
+  })
+  .refine((d) => d.to.getTime() > d.from.getTime(), {
+    message: "to must be after from",
+  });
+
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type UpdateBookingStatusInput = z.infer<typeof updateBookingStatusSchema>;
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
+export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
